@@ -1,0 +1,140 @@
+/* Codo — cours HTML & CSS. Les étapes HTML s'affichent dans un aperçu ;
+   les étapes CSS (lang: "css") appliquent leur code au HTML fourni dans `html`. */
+Codo.courses.register({
+  id: "web",
+  title: "HTML & CSS",
+  badge: "</>",
+  color: "#ff7a45",
+  ink: "#ffffff",
+  lang: "html",
+  level: "Débutant",
+  tagline: "Construis et mets en forme tes propres pages web.",
+  chapters: [
+    {
+      id: "html",
+      title: "HTML : la structure",
+      desc: "Les balises qui forment une page web.",
+      lessons: [
+        {
+          id: "balises",
+          title: "Balises et titres",
+          desc: "Ta première page web.",
+          steps: [
+            { t: "learn", md: "Une page web s'écrit en **HTML**. Le contenu est entouré de **balises** : une balise ouvrante comme `<h1>` et une balise fermante `</h1>`, avec une barre oblique.", code: `<h1>Bienvenue !</h1>\n<p>Ceci est ma première page.</p>`, h: 120, tip: "`h1` veut dire *heading 1* (titre de niveau 1) et `p` *paragraph* (paragraphe)." },
+            { t: "learn", md: "Il existe six niveaux de titres, de `<h1>` (le plus important) à `<h6>`.", code: `<h1>Recettes</h1>\n<h2>Desserts</h2>\n<h3>Crêpes</h3>\n<p>Mélanger la farine, les œufs et le lait.</p>`, h: 210 },
+            { t: "choice", q: "Quelle est la balise fermante de `<p>` ?", options: ["</p>", "<p/>", "<\\p>"], answer: 0, mono: true },
+            { t: "fill", q: "Complète pour créer un titre principal.", code: `⟦<h1>⟧Mon blog⟦</h1>⟧`, extra: ["<title>", "</h2>", "<h1/>"] },
+            { t: "learn", md: "`<strong>` met un mot en valeur (en gras) et `<em>` l'accentue (en italique). Ces balises se placent **à l'intérieur** d'un paragraphe.", code: `<p>Le HTML est <strong>indispensable</strong> pour créer un site.</p>\n<p>Il est <em>vraiment</em> simple à apprendre.</p>`, h: 120 },
+            { t: "choice", q: "Quel code est correctement imbriqué ?", options: ["<p>Un mot <strong>important</strong></p>", "<p>Un mot <strong>important</p></strong>", "<p>Un mot <strong>important<strong></p>"], answer: 0, mono: true, explain: "La dernière balise ouverte doit être la première fermée." },
+            { t: "code", md: "Crée un titre `<h1>` qui contient **Mes passions** et, en dessous, un paragraphe `<p>` qui parle de ce que tu aimes.", start: "", solution: `<h1>Mes passions</h1>\n<p>J'aime la musique et le code.</p>`, dom: [{ sel: "h1", msg: "Ajoute un titre <h1>." }, { sel: "p", msg: "Ajoute un paragraphe <p>." }], tests: [{ re: /<h1>\s*Mes passions\s*<\/h1>/i, msg: "Le titre doit contenir « Mes passions »." }] },
+          ],
+        },
+        {
+          id: "liens-images",
+          title: "Liens et images",
+          desc: "Les attributs href, src et alt.",
+          steps: [
+            { t: "learn", md: "Une balise peut avoir des **attributs**, écrits dans la balise ouvrante. Pour un lien `<a>`, l'attribut `href` indique l'adresse de destination.", code: `<p>Découvre <a href="https://fr.wikipedia.org">Wikipédia</a>.</p>`, h: 80 },
+            { t: "learn", md: "`<img>` affiche une image : `src` donne l'adresse du fichier et `alt` décrit l'image. Cette balise n'a **pas de balise fermante**.\n\nIci, le fichier `chat.jpg` n'existe pas : le navigateur affiche donc le texte alternatif. C'est aussi ce texte que lisent les lecteurs d'écran.", code: `<img src="chat.jpg" alt="Un chat roux endormi" width="200">`, h: 90 },
+            { t: "choice", q: "Quel attribut indique la destination d'un lien ?", options: ["href", "src", "alt"], answer: 0, mono: true },
+            { t: "fill", q: "Complète l'image.", code: `<img ⟦src⟧="logo.png" ⟦alt⟧="Logo de Codo">`, extra: ["href", "title", "link"] },
+            { t: "learn", md: "Avec l'attribut `target=\"_blank\"`, le lien s'ouvre dans un nouvel onglet.", code: `<a href="https://developer.mozilla.org/fr/" target="_blank">Documentation MDN</a>`, h: 60 },
+            { t: "type", q: "Écris le nom de la balise qui crée un lien.", code: `<⟦a⟧ href="contact.html">Me contacter</⟦a⟧>`, ci: true },
+            { t: "code", md: "Crée un lien vers `https://www.python.org` dont le texte est **Site de Python**.", start: "", solution: `<a href="https://www.python.org">Site de Python</a>`, dom: [{ sel: 'a[href="https://www.python.org"]', msg: "Le lien doit pointer vers https://www.python.org (attribut href)." }], tests: [{ re: />\s*Site de Python\s*<\/a>/i, msg: "Le texte du lien doit être « Site de Python »." }] },
+          ],
+        },
+        {
+          id: "listes",
+          title: "Listes et conteneurs",
+          desc: "ul, ol, li et div.",
+          steps: [
+            { t: "learn", md: "`<ul>` crée une liste à puces, `<ol>` une liste numérotée. Chaque élément se place dans un `<li>`.", code: `<ul>\n  <li>Pain</li>\n  <li>Fromage</li>\n</ul>\n<ol>\n  <li>Préchauffer le four</li>\n  <li>Enfourner</li>\n</ol>`, h: 180 },
+            { t: "choice", q: "Quelle balise crée une liste numérotée ?", options: ["<ol>", "<ul>", "<li>"], answer: 0, mono: true },
+            { t: "order", q: "Remets cette liste numérotée dans l'ordre de la matinée.", lines: ["<ol>", "  <li>Se lever</li>", "  <li>Prendre le petit-déjeuner</li>", "  <li>Partir en cours</li>", "</ol>"] },
+            { t: "learn", md: "`<div>` est une boîte qui regroupe des éléments. On lui donne souvent un attribut `class` pour la mettre en forme ensuite avec le CSS.", code: `<div class="carte">\n  <h2>Alice</h2>\n  <p>Développeuse front-end</p>\n</div>`, css: `.carte { border: 2px solid #ff7a45; border-radius: 12px; padding: 4px 16px; font-family: sans-serif; }`, h: 140 },
+            { t: "fill", q: "Complète la liste à puces.", code: `⟦<ul>⟧\n  ⟦<li>⟧Lundi</li>\n</ul>`, extra: ["<ol>", "<list>", "<item>"] },
+            { t: "choice", q: "À quoi sert l'attribut `class` ?", options: ["À nommer un élément pour le mettre en forme en CSS", "À changer directement la couleur", "À créer un lien"], answer: 0 },
+            { t: "code", md: "Crée une liste à puces `<ul>` avec **trois** éléments `<li>` : tes trois plats préférés.", start: "", solution: `<ul>\n  <li>Pizza</li>\n  <li>Sushi</li>\n  <li>Couscous</li>\n</ul>`, dom: [{ sel: "ul", msg: "Crée une liste avec <ul>." }, { sel: "ul li:nth-of-type(3)", msg: "La liste doit contenir trois éléments <li>." }] },
+          ],
+        },
+      ],
+    },
+    {
+      id: "css",
+      title: "CSS : le style",
+      desc: "Couleurs, boîtes et mise en page.",
+      lessons: [
+        {
+          id: "selecteurs",
+          title: "Sélecteurs et couleurs",
+          desc: "Écrire tes premières règles CSS.",
+          steps: [
+            { t: "learn", lang: "css", md: "Le **CSS** met en forme le HTML. Une règle commence par un **sélecteur** (ici `h1` ou `p`), suivi de déclarations `propriété: valeur;` entre accolades.", html: `<h1>Bonjour</h1>\n<p>Un paragraphe stylé.</p>`, code: `h1 {\n  color: tomato;\n}\n\np {\n  color: navy;\n  font-size: 20px;\n}`, h: 140 },
+            { t: "choice", q: "Dans `p { color: red; }`, quel est le sélecteur ?", options: ["p", "color", "red"], answer: 0, mono: true },
+            { t: "learn", lang: "css", md: "Une couleur s'écrit avec un nom (`red`), un code hexadécimal (`#ff7a45`) ou avec `rgb()`. `background-color` colore le fond.", html: `<h1>Coucher de soleil</h1>`, code: `body {\n  background-color: #fff4e6;\n}\n\nh1 {\n  color: #ff7a45;\n  text-align: center;\n}`, h: 100 },
+            { t: "fill", lang: "css", q: "Complète pour écrire le texte des paragraphes en vert.", code: `⟦p⟧ {\n  ⟦color⟧: green;\n}`, extra: ["<p>", "text-color", "background"] },
+            { t: "choice", q: "Quelle propriété change la taille du texte ?", options: ["font-size", "text-size", "size"], answer: 0, mono: true },
+            { t: "code", lang: "css", md: "Écris une règle qui met le titre `h1` en bleu (`color: blue;`) et une autre qui donne aux paragraphes une taille de **18px**.", html: `<h1>Mon site</h1>\n<p>Bienvenue sur ma page.</p>`, start: "", solution: `h1 {\n  color: blue;\n}\n\np {\n  font-size: 18px;\n}`, tests: [{ re: /h1\s*\{[^}]*color\s*:\s*blue/i, msg: "Donne au h1 la déclaration color: blue;" }, { re: /(^|[\s}])p\s*\{[^}]*font-size\s*:\s*18px/i, msg: "Donne au p la déclaration font-size: 18px;" }] },
+          ],
+        },
+        {
+          id: "boites",
+          title: "Classes et boîtes",
+          desc: "padding, border, margin et classes.",
+          steps: [
+            { t: "learn", lang: "css", md: "Pour styliser des éléments précis, on utilise leur **classe** : le sélecteur commence alors par un point.", html: `<p>Un paragraphe normal.</p>\n<p class="alerte">Attention : batterie faible !</p>`, code: `.alerte {\n  color: white;\n  background-color: crimson;\n}`, h: 110 },
+            { t: "learn", lang: "css", md: "Chaque élément est une **boîte**. `padding` ajoute de l'espace à l'intérieur, `border` dessine une bordure, et `margin` éloigne la boîte de ses voisines.", html: `<div class="boite">Je suis une boîte</div>`, code: `.boite {\n  padding: 20px;\n  border: 3px solid #2bc5a4;\n  margin: 16px;\n  border-radius: 12px;\n}`, h: 120 },
+            { t: "choice", q: "Quelle propriété ajoute de l'espace **à l'intérieur** d'une boîte, entre le contenu et la bordure ?", options: ["padding", "margin", "border"], answer: 0, mono: true },
+            { t: "fill", lang: "css", q: "Complète le sélecteur de la classe `bouton`.", code: `⟦.⟧bouton {\n  border-radius: ⟦8px⟧;\n}`, extra: ["#", "8", "px8"] },
+            { t: "choice", q: "Quel sélecteur cible `<p class=\"note\">` ?", options: [".note", "#note", "note"], answer: 0, mono: true, explain: "Le point `.` cible une classe. Le dièse `#` cible un identifiant (attribut `id`)." },
+            { t: "code", lang: "css", md: "Mets en forme la classe `.carte` : un `padding` de **24px**, une bordure `2px solid` de la couleur de ton choix et des coins arrondis avec `border-radius`.", html: `<div class="carte">Carte de membre</div>`, start: "", solution: `.carte {\n  padding: 24px;\n  border: 2px solid #3a6cf4;\n  border-radius: 16px;\n}`, tests: [{ re: /\.carte\s*\{/, msg: "Écris une règle pour la classe .carte." }, { re: /padding\s*:\s*24px/i, msg: "Ajoute padding: 24px;" }, { re: /border\s*:\s*2px\s+solid/i, msg: "Ajoute une bordure border: 2px solid …;" }, { re: /border-radius\s*:/i, msg: "Arrondis les coins avec border-radius." }] },
+          ],
+        },
+        {
+          id: "flexbox",
+          title: "Mise en page Flexbox",
+          desc: "Aligner des éléments facilement.",
+          steps: [
+            { t: "learn", lang: "css", md: "`display: flex` place les enfants d'un conteneur **côte à côte**. `gap` ajoute de l'espace entre eux.", html: `<div class="rangee">\n  <div class="case">1</div>\n  <div class="case">2</div>\n  <div class="case">3</div>\n</div>`, code: `.rangee {\n  display: flex;\n  gap: 10px;\n}\n\n.case {\n  padding: 20px;\n  background: #ff7a45;\n  color: white;\n}`, h: 110 },
+            { t: "learn", lang: "css", md: "`justify-content` répartit les éléments sur l'axe principal, `align-items` les aligne sur l'autre axe. Avec `center`, tout est centré.", html: `<div class="rangee">\n  <div class="case">A</div>\n  <div class="case">B</div>\n</div>`, code: `.rangee {\n  display: flex;\n  justify-content: center;\n  align-items: center;\n  gap: 10px;\n  height: 140px;\n  background: #eef1f7;\n}\n\n.case {\n  padding: 16px;\n  background: #3a6cf4;\n  color: white;\n}`, h: 170 },
+            { t: "choice", q: "Quelle déclaration place les enfants d'un conteneur côte à côte ?", options: ["display: flex;", "flex: side;", "align: row;"], answer: 0, mono: true },
+            { t: "fill", lang: "css", q: "Centre horizontalement les éléments du menu.", code: `.menu {\n  display: ⟦flex⟧;\n  ⟦justify-content⟧: center;\n}`, extra: ["block", "align-items", "text-align"] },
+            { t: "choice", q: "Que fait `flex-direction: column;` ?", options: ["Elle empile les éléments les uns sous les autres", "Elle aligne les éléments côte à côte", "Elle cache les éléments"], answer: 0 },
+            { t: "code", lang: "css", md: "Transforme `.menu` en conteneur flex, avec un espace de **20px** entre les liens (`gap`) et les liens **centrés** horizontalement.", html: `<nav class="menu">\n  <a href="#">Accueil</a>\n  <a href="#">Blog</a>\n  <a href="#">Contact</a>\n</nav>`, start: `.menu {\n  \n}\n`, solution: `.menu {\n  display: flex;\n  gap: 20px;\n  justify-content: center;\n}`, tests: [{ re: /display\s*:\s*flex/i, msg: "Ajoute display: flex;" }, { re: /gap\s*:\s*20px/i, msg: "Ajoute gap: 20px;" }, { re: /justify-content\s*:\s*center/i, msg: "Centre les liens avec justify-content: center;" }] },
+          ],
+        },
+      ],
+    },
+    {
+      id: "interactivite",
+      title: "Interactivité",
+      desc: "Donner vie à la page avec JavaScript.",
+      lessons: [
+        {
+          id: "dom",
+          title: "Modifier la page",
+          desc: "querySelector, textContent et style.",
+          steps: [
+            { t: "learn", md: "La balise `<script>` contient du JavaScript qui peut **modifier la page**. `document.querySelector()` sélectionne un élément grâce à un sélecteur CSS, et `textContent` change son texte.", code: `<h1 id="titre">Bonjour</h1>\n<script>\n  const titre = document.querySelector("#titre");\n  titre.textContent = "Bonjour depuis JavaScript !";\n</script>`, h: 90 },
+            { t: "choice", q: "Quel sélecteur cible l'élément `<p id=\"intro\">` ?", options: ["#intro", ".intro", "intro"], answer: 0, mono: true },
+            { t: "learn", md: "La propriété `style` permet aussi de changer l'apparence d'un élément.", code: `<p class="info">Texte à colorer</p>\n<script>\n  const info = document.querySelector(".info");\n  info.style.color = "white";\n  info.style.background = "seagreen";\n  info.style.padding = "8px";\n</script>`, h: 80 },
+            { t: "fill", q: "Change le texte du paragraphe.", code: `<p id="msg"></p>\n<script>\n  document.⟦querySelector⟧("#msg").⟦textContent⟧ = "Salut !";\n</script>`, extra: ["getElement", "text", "innerText()"] },
+            { t: "choice", q: "Où place-t-on du JavaScript dans une page HTML ?", options: ["Dans une balise `<script>`", "Dans une balise `<js>`", "Dans l'attribut `class`"], answer: 0 },
+          ],
+        },
+        {
+          id: "evenements",
+          title: "Réagir aux clics",
+          desc: "Les événements avec addEventListener().",
+          steps: [
+            { t: "learn", md: "`addEventListener()` exécute une fonction quand un **événement** se produit, par exemple un clic sur un bouton. Clique dans l'aperçu pour essayer !", code: `<button id="bouton">Clique-moi</button>\n<p id="texte"></p>\n<script>\n  const bouton = document.querySelector("#bouton");\n  bouton.addEventListener("click", () => {\n    document.querySelector("#texte").textContent = "Merci pour le clic !";\n  });\n</script>`, h: 100 },
+            { t: "learn", md: "Un compteur de clics : on garde le nombre dans une variable et on met la page à jour à chaque clic.", code: `<button id="plus">+1</button>\n<span id="compteur">0</span>\n<script>\n  let total = 0;\n  document.querySelector("#plus").addEventListener("click", () => {\n    total++;\n    document.querySelector("#compteur").textContent = total;\n  });\n</script>`, h: 70 },
+            { t: "choice", q: "Quel événement se déclenche quand on clique sur un élément ?", options: ["click", "press", "tap"], answer: 0, mono: true },
+            { t: "order", q: "Remets ce script dans l'ordre.", lines: ["<script>", '  const b = document.querySelector("button");', '  b.addEventListener("click", () => {', '    b.textContent = "Cliqué !";', "  });", "</script>"] },
+            { t: "code", md: "Quand on clique sur le bouton `#theme`, la page doit passer en mode sombre. Dans le script, ajoute un `addEventListener` qui exécute `document.body.classList.add(\"sombre\")`.", start: `<style>\n  .sombre { background: #15171d; color: white; }\n</style>\n<button id="theme">Mode sombre</button>\n<script>\n  const bouton = document.querySelector("#theme");\n  \n</script>\n`, solution: `<style>\n  .sombre { background: #15171d; color: white; }\n</style>\n<button id="theme">Mode sombre</button>\n<script>\n  const bouton = document.querySelector("#theme");\n  bouton.addEventListener("click", () => {\n    document.body.classList.add("sombre");\n  });\n</script>\n`, h: 120, tests: [{ re: /addEventListener\s*\(\s*["']click["']/, msg: "Écoute l'événement \"click\" avec addEventListener." }, { re: /classList\.add\s*\(\s*["']sombre["']\s*\)/, msg: "Ajoute la classe avec classList.add(\"sombre\")." }] },
+          ],
+        },
+      ],
+    },
+  ],
+});

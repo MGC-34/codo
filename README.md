@@ -1,1 +1,85 @@
-# codo
+# Codo
+
+Une appli pour apprendre à coder par petites leçons interactives, sur le modèle de Mimo.
+Tout est en français, fonctionne dans le navigateur (ordinateur ou téléphone), sans compte ni serveur.
+
+## Ce qu'il y a dedans
+
+- **4 cours, 38 leçons, plus de 250 étapes** : Python (14 leçons), JavaScript (10), HTML & CSS (8), SQL (6).
+- **Exercices variés**, comme dans Mimo : explications avec code exécutable, QCM, code à trous avec
+  jetons à placer, réponses à écrire, lignes à remettre dans l'ordre, et **défis de code** où
+  l'on écrit un vrai programme, vérifié en l'exécutant.
+- **Gamification** : XP, objectif quotidien, série de jours (🔥), vies qui se rechargent avec le temps,
+  gemmes, 14 succès, ligue hebdomadaire avec promotions, certificat de fin de cours.
+- **Terrain de jeu** : projets libres en Python (avec `input()`), JavaScript, page web
+  (HTML/CSS/JS avec aperçu en direct) et SQL (base d'exemple d'une boutique), enregistrés sur l'appareil.
+- **Hors ligne** : installable comme une appli (PWA), tout fonctionne sans connexion.
+
+Le code s'exécute réellement dans le navigateur :
+
+| Langage    | Moteur                                                                 |
+|------------|------------------------------------------------------------------------|
+| Python     | [Skulpt](https://skulpt.org) 1.2.0 (`vendor/skulpt*.js`, licence MIT)   |
+| SQL        | [sql.js](https://sql.js.org) 1.10.3 — SQLite compilé en JS (`vendor/sql-asm.js`, licence MIT) |
+| JavaScript | Web Worker isolé, arrêté au bout de 4 s (boucles infinies)             |
+| HTML/CSS   | `iframe` isolée (`sandbox="allow-scripts"`)                             |
+
+La progression est enregistrée dans le `localStorage` du navigateur. Les autres joueurs de la ligue
+sont simulés.
+
+## Lancer l'appli
+
+Les fichiers sont statiques : il suffit de les servir avec n'importe quel serveur web.
+
+```sh
+python3 -m http.server 8000
+# puis ouvrir http://localhost:8000
+```
+
+Ouvrir `index.html` directement (double-clic) fonctionne aussi, sauf le mode hors ligne.
+Pour la publier, on peut par exemple activer GitHub Pages sur ce dépôt (branche `main`, dossier racine).
+
+## Organisation
+
+```
+.
+├── index.html            point d'entrée
+├── css/app.css           thème (sombre par défaut, clair en option) et composants
+├── js/
+│   ├── util.js           DOM, icônes, sons, confettis, modales, stockage
+│   ├── highlight.js      coloration syntaxique (Python, JS, HTML, CSS, SQL)
+│   ├── state.js          progression, XP, série, vies, succès, ligue
+│   ├── courses/*.js      contenu des cours
+│   ├── runtimes.js       exécution du code
+│   ├── editor.js         éditeur de code (indentation, paires, barre de symboles)
+│   ├── lesson.js         lecteur de leçon et types d'exercices
+│   ├── playground.js     terrain de jeu
+│   └── app.js            navigation et écrans
+├── vendor/               Skulpt et sql.js
+├── tools/                vérifications automatiques
+├── sw.js, manifest.webmanifest, icon.svg
+```
+
+## Ajouter une leçon
+
+Chaque cours est un fichier de `js/courses/`. Une leçon est une liste d'étapes :
+
+```js
+{ t: "learn",  md: "Texte avec **gras** et `code`", code: `print("Salut")`, out: "Salut" },
+{ t: "choice", q: "Question ?", options: ["Bonne", "Fausse"], answer: 0 },
+{ t: "fill",   q: "Complète.", code: `⟦print⟧("Salut")`, extra: ["echo", "show"] },
+{ t: "type",   q: "Écris la réponse.", code: `n = ⟦int⟧(input())` },
+{ t: "order",  q: "Remets dans l'ordre.", lines: ["a = 1", "b = a + 1", "print(b)"] },
+{ t: "code",   md: "Défi…", start: "", solution: `print(42)`, tests: [{ re: /print/, msg: "Utilise print()." }] },
+```
+
+Les blancs des exercices s'écrivent `⟦réponse⟧` (plusieurs réponses acceptées : `⟦a|b⟧`).
+Un défi compare la sortie du programme de l'apprenant à celle de `solution` ; `free: true`
+accepte n'importe quelle sortie, `dom` vérifie la présence d'éléments HTML.
+
+## Vérifications
+
+```sh
+node tools/check-content.js   # structure, sorties annoncées (Skulpt + CPython), solutions des défis
+node tools/ui-test.js shots/  # joue les 38 leçons dans Chromium (Playwright) et prend des captures
+```

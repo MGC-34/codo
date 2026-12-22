@@ -5,7 +5,7 @@
 window.Codo = window.Codo || {};
 Codo.config = {
   firebase: {
-    apiKey: "",
-    projectId: "",
+    apiKey: "AIzaSyDDmmjJRa3iJA20Dype13rEZAZgoWvITcE",
+    projectId: "codo-e082e",
   },
 };

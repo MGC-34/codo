@@ -1,9 +1,10 @@
-/* Codo — état de l'apprenant : progression, XP, série, vies, gemmes, succès, ligue.
-   Tout est stocké localement dans le navigateur (localStorage). */
+/* Codo — état de l'apprenant : progression, XP, série, vies, gemmes, succès.
+   Tout est stocké localement dans le navigateur (localStorage) ; seule la fiche de
+   ligue est publiée en ligne, si le joueur rejoint la ligue (voir online.js). */
 (function () {
   "use strict";
   const Codo = window.Codo;
-  const { store, dayKey, addDays, weekKey, seeded } = Codo;
+  const { store, dayKey, addDays } = Codo;
 
   const KEY = "codo.state.v1";
   const MAX_HEARTS = 5;
@@ -57,52 +58,7 @@
     return ids.size;
   }
 
-  /* ---------- Ligues ---------- */
-  const TIERS = [
-    { name: "Bronze", color: "#c98a4b" },
-    { name: "Argent", color: "#a9b4c6" },
-    { name: "Or", color: "#f2c230" },
-    { name: "Saphir", color: "#3d7bf2" },
-    { name: "Rubis", color: "#e5375b" },
-    { name: "Émeraude", color: "#1fbf7a" },
-    { name: "Améthyste", color: "#9b5cf0" },
-    { name: "Perle", color: "#e3cfb4" },
-    { name: "Obsidienne", color: "#4a4f5e" },
-    { name: "Diamant", color: "#6fe3f5" },
-  ];
-  const BOT_NAMES = [
-    "Léa", "Yanis", "Camille", "Noah", "Inès", "Lucas", "Chloé", "Hugo", "Manon", "Ethan", "Jade", "Louis",
-    "Zoé", "Gabriel", "Sarah", "Adam", "Emma", "Rayan", "Lina", "Tom", "Aya", "Nathan", "Mila", "Sacha",
-    "Nora", "Théo", "Alice", "Malik", "Anaïs", "Kenji", "Priya", "Mateo", "Sofia", "Omar", "Elif", "Jonas",
-    "Amara", "Diego", "Yuki", "Leïla", "Bastien", "Fatou", "Quentin", "Maëlle",
-  ];
   const AV_COLORS = ["#5b8cff", "#ff8a2b", "#2ed08a", "#e0559b", "#9b5cf0", "#1fbfa0", "#e5375b", "#e3a000", "#39a0ff", "#7a6cff"];
-  const LEAGUE_SIZE = 20;
-  const PROMOTE = 5;
-  const DEMOTE = 5;
-
-  function weekStart(d = new Date()) {
-    const dt = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    const day = (dt.getDay() + 6) % 7; // lundi = 0
-    dt.setDate(dt.getDate() - day);
-    return dt;
-  }
-  function bots(week, tier) {
-    const rnd = seeded(`${week}|${tier}`);
-    const names = Codo.shuffle(BOT_NAMES, rnd).slice(0, LEAGUE_SIZE - 1);
-    return names.map((name, i) => {
-      const lazy = rnd() < 0.25;
-      const pace = lazy ? rnd() * 8 : (12 + rnd() * 55) * (1 + tier * 0.18);
-      const suffix = rnd() < 0.5 ? "" : ["_dev", ".code", "42", "_py", "js", "07", "_x"][Math.floor(rnd() * 7)];
-      return { id: `bot${i}`, name: name + suffix, pace, color: AV_COLORS[Math.floor(rnd() * AV_COLORS.length)] };
-    });
-  }
-  function standings(week, tier, myXp, myName, elapsedDays) {
-    const rows = bots(week, tier).map((b) => ({ ...b, xp: Math.floor(b.pace * elapsedDays) }));
-    rows.push({ id: "me", name: myName || "Toi", xp: myXp, me: true });
-    rows.sort((a, b) => b.xp - a.xp || (a.me ? -1 : b.me ? 1 : 0));
-    return rows;
-  }
 
   /* ---------- État par défaut ---------- */
   function fresh() {
@@ -125,7 +81,7 @@
       certificates: {},
       achievements: {},
       stats: { lessons: 0, perfect: 0, chapters: 0, courses: 0, runs: 0, goals: 0, right: 0, wrong: 0, completions: 0 },
-      league: { week: weekKey(), tier: 0, xp: 0, last: null },
+      online: { joined: false },
       projects: null,
       settings: { sound: true, theme: "auto" },
       joined: dayKey(),
@@ -149,7 +105,6 @@
     REFILL_COST,
     HEART_REGEN_MS,
     ACHIEVEMENTS,
-    TIERS,
     AV_COLORS,
     save() {
       store.set(KEY, this.data);
@@ -189,8 +144,6 @@
       const k = dayKey();
       d.days[k] = (d.days[k] || 0) + n;
       d.xp += n;
-      this.syncLeague();
-      d.league.xp += n;
     },
 
     /* --- Vies --- */
@@ -298,6 +251,7 @@
       }
       res.achievements = this.checkAchievements();
       this.save();
+      Codo.online && Codo.online.sync();
       return res;
     },
     checkAchievements() {
@@ -320,39 +274,9 @@
         Codo.toast(`Succès débloqué : ${a.title}`, "award");
       });
     },
-
-    /* --- Ligue --- */
-    syncLeague() {
-      const L = this.data.league;
-      const wk = weekKey();
-      if (L.week === wk) return null;
-      // Classement final de la semaine écoulée.
-      const rows = standings(L.week, L.tier, L.xp, this.data.name, 7);
-      const rank = rows.findIndex((r) => r.me) + 1;
-      let moved = 0;
-      if (rank <= PROMOTE && L.tier < TIERS.length - 1 && L.xp > 0) moved = 1;
-      else if (rank > LEAGUE_SIZE - DEMOTE && L.tier > 0) moved = -1;
-      L.last = { week: L.week, rank, tier: L.tier, moved, seen: false };
-      L.tier += moved;
-      L.week = wk;
-      L.xp = 0;
-      this.save();
-      return L.last;
-    },
-    leagueTable() {
-      this.syncLeague();
-      const L = this.data.league;
-      const start = weekStart();
-      const elapsed = Math.min(7, (Date.now() - start.getTime()) / 86400000);
-      const rows = standings(L.week, L.tier, L.xp, this.data.name, elapsed);
-      const end = new Date(start);
-      end.setDate(end.getDate() + 7);
-      const daysLeft = Math.max(0, Math.ceil((end - Date.now()) / 86400000));
-      return { rows, tier: L.tier, daysLeft, promote: L.tier < TIERS.length - 1 ? PROMOTE : 0, demote: L.tier > 0 ? DEMOTE : 0, size: LEAGUE_SIZE };
-    },
   };
 
+  delete S.data.league; // ancienne ligue simulée
   S.syncHearts();
-  S.syncLeague();
   Codo.state = S;
 })();

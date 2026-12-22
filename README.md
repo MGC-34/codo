@@ -1,7 +1,7 @@
 # Codo
 
 Une appli pour apprendre à coder par petites leçons interactives, sur le modèle de Mimo.
-Tout est en français, fonctionne dans le navigateur (ordinateur ou téléphone), sans compte ni serveur.
+Tout est en français, fonctionne dans le navigateur (ordinateur ou téléphone), sans compte à créer.
 
 ## Ce qu'il y a dedans
 
@@ -10,7 +10,9 @@ Tout est en français, fonctionne dans le navigateur (ordinateur ou téléphone)
   jetons à placer, réponses à écrire, lignes à remettre dans l'ordre, et **défis de code** où
   l'on écrit un vrai programme, vérifié en l'exécutant.
 - **Gamification** : XP, objectif quotidien, série de jours (🔥), vies qui se rechargent avec le temps,
-  gemmes, 14 succès, ligue hebdomadaire avec promotions, certificat de fin de cours.
+  gemmes, 14 succès, certificat de fin de cours.
+- **Ligue entre amis** : classement en ligne de l'XP de la semaine et depuis le début,
+  avec le vainqueur de la semaine précédente (Firebase, gratuit ; voir [docs/ligue.md](docs/ligue.md)).
 - **Terrain de jeu** : projets libres en Python (avec `input()`), JavaScript, page web
   (HTML/CSS/JS avec aperçu en direct) et SQL (base d'exemple d'une boutique), enregistrés sur l'appareil.
 - **Hors ligne** : installable comme une appli (PWA), tout fonctionne sans connexion.
@@ -24,8 +26,8 @@ Le code s'exécute réellement dans le navigateur :
 | JavaScript | Web Worker isolé, arrêté au bout de 4 s (boucles infinies)             |
 | HTML/CSS   | `iframe` isolée (`sandbox="allow-scripts"`)                             |
 
-La progression est enregistrée dans le `localStorage` du navigateur. Les autres joueurs de la ligue
-sont simulés.
+La progression est enregistrée dans le `localStorage` du navigateur. Seuls les joueurs qui
+rejoignent la ligue publient une fiche en ligne : pseudo, couleur, XP et série.
 
 ## Lancer l'appli
 
@@ -48,15 +50,19 @@ Pour la publier, on peut par exemple activer GitHub Pages sur ce dépôt (branch
 ├── js/
 │   ├── util.js           DOM, icônes, sons, confettis, modales, stockage
 │   ├── highlight.js      coloration syntaxique (Python, JS, HTML, CSS, SQL)
-│   ├── state.js          progression, XP, série, vies, succès, ligue
+│   ├── config.js         configuration de la ligue en ligne (projet Firebase)
+│   ├── state.js          progression, XP, série, vies, succès
 │   ├── courses/*.js      contenu des cours
 │   ├── runtimes.js       exécution du code
 │   ├── editor.js         éditeur de code (indentation, paires, barre de symboles)
 │   ├── lesson.js         lecteur de leçon et types d'exercices
 │   ├── playground.js     terrain de jeu
+│   ├── online.js         ligue en ligne (compte anonyme + Firestore, via REST)
 │   └── app.js            navigation et écrans
 ├── vendor/               Skulpt et sql.js
 ├── tools/                vérifications automatiques
+├── docs/ligue.md         mise en place de la ligue en ligne
+├── firestore.rules       règles de sécurité de la base de la ligue
 ├── sw.js, manifest.webmanifest, icon.svg
 ```
 
@@ -82,4 +88,11 @@ accepte n'importe quelle sortie, `dom` vérifie la présence d'éléments HTML.
 ```sh
 node tools/check-content.js   # structure, sorties annoncées (Skulpt + CPython), solutions des défis
 node tools/ui-test.js shots/  # joue les 38 leçons dans Chromium (Playwright) et prend des captures
+```
+
+Avec les émulateurs Firebase (Java requis), on teste aussi la ligue, sans toucher au vrai projet :
+
+```sh
+npx firebase-tools emulators:exec --only auth,firestore --project demo-codo "node tools/league-test.js"
+npx firebase-tools emulators:exec --only auth,firestore --project demo-codo "node tools/ui-test.js"
 ```

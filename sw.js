@@ -1,5 +1,5 @@
 /* Codo — service worker : réseau d'abord, cache en secours, pour fonctionner hors ligne. */
-const CACHE = "codo-v1";
+const CACHE = "codo-v2";
 const CORE = [
   "./",
   "index.html",
@@ -7,6 +7,7 @@ const CORE = [
   "icon.svg",
   "manifest.webmanifest",
   "js/util.js",
+  "js/config.js",
   "js/highlight.js",
   "js/state.js",
   "js/courses/python.js",
@@ -17,6 +18,7 @@ const CORE = [
   "js/editor.js",
   "js/lesson.js",
   "js/playground.js",
+  "js/online.js",
   "js/app.js",
   "vendor/skulpt.min.js",
   "vendor/skulpt-stdlib.js",
@@ -36,10 +38,13 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
+  // Seuls les fichiers de l'appli et les polices passent par le cache ; la ligue (Firebase) va directement au réseau.
+  const url = new URL(req.url);
+  if (url.origin !== location.origin && !url.hostname.startsWith("fonts.")) return;
   e.respondWith(
     fetch(req)
       .then((res) => {
-        if (res.ok && (new URL(req.url).origin === location.origin || req.url.startsWith("https://fonts."))) {
+        if (res.ok) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copy));
         }

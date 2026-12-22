@@ -1140,16 +1140,21 @@ pre {
 
 /* ---------- Classement ---------- */
 .league-head { text-align: center; display: grid; justify-items: center; gap: 8px; padding: 6px 0 4px; }
-.league-tiers { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-.tier {
-  width: 42px;
-  height: 48px;
+.league-head h1 { font-size: 1.6rem; }
+.league-head .seg { margin-top: 6px; }
+.league-cup {
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
   display: grid;
   place-items: center;
-  color: var(--surface-3);
+  color: var(--xp);
+  background: color-mix(in srgb, var(--xp) 16%, transparent);
 }
-.tier svg { width: 42px; height: 48px; }
-.tier.on { transform: scale(1.22); }
+.league-cup .i { width: 34px; height: 34px; }
+.league-note { margin-top: 12px; text-align: center; }
+.champ { display: flex; align-items: center; gap: 12px; margin-top: 14px; border-color: color-mix(in srgb, var(--xp) 55%, var(--line)); }
+.champ > .i { width: 30px; height: 30px; color: var(--xp); flex: none; }
 .rank-list { display: grid; gap: 2px; }
 .rank-row {
   display: grid;
@@ -1164,7 +1169,14 @@ pre {
 .rank-row .pos.top1 { color: var(--xp); }
 .rank-row .pos.top2 { color: #b9c3d6; }
 .rank-row .pos.top3 { color: #d58b4c; }
-.rank-row .who { min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rank-row .who { min-width: 0; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.rank-row .nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rank-row .pill { flex: none; }
+.rk-streak { flex: none; display: inline-flex; align-items: center; gap: 2px; color: var(--flame); font-size: 0.8rem; font-weight: 800; }
+.rk-streak .i { width: 15px; height: 15px; }
+.rank-row.skel > span { height: 14px; border-radius: 7px; background: var(--surface-2); }
+.rank-row.skel > .avatar { height: 40px; border-radius: 50%; }
+.rank-row.skel > .who { width: 60%; }
 .rank-row .pts { font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 .avatar {
   width: 40px;
@@ -1179,21 +1191,6 @@ pre {
   flex: none;
 }
 .avatar.xl { width: 88px; height: 88px; font-size: 2.2rem; }
-.zone-sep {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding: 8px 4px;
-}
-.zone-sep::before,
-.zone-sep::after { content: ""; flex: 1; height: 2px; background: currentColor; opacity: 0.35; }
-.zone-sep.up { color: var(--good); }
-.zone-sep.down { color: var(--bad); }
-
 /* ---------- Profil ---------- */
 .profile-head { display: grid; justify-items: center; text-align: center; gap: 8px; padding-top: 10px; }
 .stat-grid {

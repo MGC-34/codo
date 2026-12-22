@@ -1,0 +1,34 @@
+rules_version = '2';
+
+// Codo — règles de sécurité de la ligue en ligne (Cloud Firestore).
+// À coller dans la console Firebase : Firestore Database > Règles > Publier.
+//
+// Chaque appareil se connecte avec un compte anonyme. Un joueur peut lire le
+// classement, mais ne peut créer, modifier ou supprimer que sa propre fiche,
+// et seulement avec des champs du bon type et de taille raisonnable.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function validPlayer(d) {
+      let fields = ['name', 'color', 'week', 'weekXp', 'lastWeek', 'lastWeekXp', 'xp', 'streak', 'day'];
+      return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 24
+        && d.color is string && d.color.matches('^#[0-9a-fA-F]{6}$')
+        && d.week is string && d.week.matches('^[0-9]{4}-S[0-9]{2}$')
+        && d.lastWeek is string && d.lastWeek.matches('^[0-9]{4}-S[0-9]{2}$')
+        && d.day is string && d.day.matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$')
+        && d.weekXp is int && d.weekXp >= 0 && d.weekXp <= 100000
+        && d.lastWeekXp is int && d.lastWeekXp >= 0 && d.lastWeekXp <= 100000
+        && d.xp is int && d.xp >= 0 && d.xp <= 10000000
+        && d.streak is int && d.streak >= 0 && d.streak <= 100000;
+    }
+
+    match /players/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && validPlayer(request.resource.data);
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}

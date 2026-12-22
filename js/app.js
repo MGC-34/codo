@@ -279,50 +279,142 @@
   }
 
   /* ---------- Ligue ---------- */
-  function shieldSvg(color, on) {
-    return `<svg viewBox="0 0 42 48" aria-hidden="true"><path d="M21 2 39 9v14c0 11-7.6 19.6-18 23C10.6 42.6 3 34 3 23V9l18-7Z" fill="${on ? color : "var(--surface-3)"}"/><path d="M21 9 32 13.5v9.5c0 7-4.6 12.6-11 15-6.4-2.4-11-8-11-15v-9.5L21 9Z" fill="${on ? "rgba(255,255,255,.28)" : "var(--surface-2)"}"/></svg>`;
-  }
+  const safeColor = (c) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : "#5b8cff");
+  let leagueMode = "week";
+
   function leagueScreen() {
     const main = shell("/league", `<h2 style="font-size:1.15rem">Ligue</h2>${statsHtml()}`);
-    const t = state.leagueTable();
-    const tier = state.TIERS[t.tier];
-    const L = state.data.league;
-    let banner = "";
-    if (L.last && !L.last.seen) {
-      const m = L.last.moved;
-      banner = `<div class="card row" style="border-color:${m > 0 ? "var(--good)" : m < 0 ? "var(--bad)" : "var(--line)"}">
-        <span style="color:${m > 0 ? "var(--good)" : m < 0 ? "var(--bad)" : "var(--muted)"}">${icon(m > 0 ? "arrowUp" : m < 0 ? "chevDown" : "shield")}</span>
-        <div><b>${m > 0 ? `Promotion en ligue ${esc(tier.name)} !` : m < 0 ? `Retour en ligue ${esc(tier.name)}` : `Maintien en ligue ${esc(tier.name)}`}</b>
-        <div class="small muted">Classement final de la semaine dernière : ${L.last.rank}${L.last.rank === 1 ? "re" : "e"} place.</div></div></div>`;
-      L.last.seen = true;
-      state.save();
+    const online = Codo.online;
+    if (!online.enabled) {
+      main.innerHTML = `<div class="empty" style="margin-top:10px">${icon("trophy")}<b>La ligue en ligne arrive bientôt</b><span>Tu pourras comparer ton XP de la semaine avec celui de tes amis.</span></div>`;
+      return;
     }
-    const myRank = t.rows.findIndex((r) => r.me) + 1;
+    if (!online.joined()) return joinLeague(main);
+
     main.innerHTML = `
       <div class="league-head">
-        <div class="league-tiers">${state.TIERS.slice(Math.max(0, t.tier - 2), t.tier + 3).map((x) => `<span class="tier ${x === tier ? "on" : ""}" title="${esc(x.name)}">${shieldSvg(x.color, state.TIERS.indexOf(x) <= t.tier)}</span>`).join("")}</div>
-        <h1 style="font-size:1.6rem;margin-top:8px">Ligue ${esc(tier.name)}</h1>
-        <p class="muted small">${t.promote ? `Les ${t.promote} premiers montent en ligue supérieure.` : "Tu es dans la meilleure ligue !"} Fin de la semaine dans ${plural(t.daysLeft, "jour", "jours")}.</p>
+        <span class="league-cup">${icon("trophy")}</span>
+        <h1>Ligue des amis</h1>
+        <p class="muted small">Gagne de l'XP en terminant des leçons. Le classement repart de zéro lundi, dans ${plural(online.daysLeft(), "jour", "jours")}.</p>
+        <div class="seg" data-seg="mode"><button data-v="week">Cette semaine</button><button data-v="total">Depuis le début</button></div>
       </div>
-      ${banner}
-      <div class="card" style="padding:8px;margin-top:14px"><div class="rank-list"></div></div>
-      <p class="small muted" style="margin-top:12px;text-align:center">Tu es ${myRank}${myRank === 1 ? "er" : "e"} avec ${nf(L.xp)} XP cette semaine. Les autres participants sont simulés : Codo fonctionne sans compte ni serveur.</p>`;
-    const list = $(".rank-list", main);
-    t.rows.forEach((r, i) => {
-      const pos = i + 1;
-      if (t.promote && pos === t.promote + 1) list.appendChild(html(`<div class="zone-sep up">${icon("arrowUp")} Zone de promotion</div>`));
-      if (t.demote && pos === t.size - t.demote + 1) list.appendChild(html(`<div class="zone-sep down">${icon("chevDown")} Zone de relégation</div>`));
-      const name = r.me ? state.data.name || "Toi" : r.name;
-      list.appendChild(
-        html(`<div class="rank-row ${r.me ? "me" : ""}">
-          <span class="pos ${pos <= 3 ? "top" + pos : ""}">${pos}</span>
-          <span class="avatar" style="--av:${r.me ? state.data.color : r.color}">${esc(name[0].toUpperCase())}</span>
-          <span class="who">${esc(name)}${r.me ? ' <span class="pill">toi</span>' : ""}</span>
-          <span class="pts">${nf(r.xp)} XP</span></div>`)
-      );
+      <div id="champ"></div>
+      <div class="card" style="padding:8px;margin-top:14px"><div class="rank-list" aria-live="polite">${'<div class="rank-row skel"><span></span><span class="avatar"></span><span class="who"></span><span></span></div>'.repeat(4)}</div></div>
+      <p class="small muted league-note" id="lnote"></p>
+      <div class="row" style="justify-content:center;margin-top:10px"><button class="btn sm ghost" data-invite>${icon("user")} Inviter des amis</button></div>`;
+    $("[data-invite]", main).addEventListener("click", invite);
+
+    let players = null;
+    let offline = false;
+    const draw = () => {
+      if (!players) return;
+      $$("[data-seg=mode] button", main).forEach((x) => x.classList.toggle("on", x.dataset.v === leagueMode));
+      const { rows, champ } = online.standings(players, leagueMode);
+      const pts = (r) => (leagueMode === "total" ? r.total : r.week);
+      $(".rank-list", main).innerHTML = rows
+        .map((r, i) => {
+          const pos = i + 1;
+          const name = r.name || "?";
+          return `<div class="rank-row ${r.me ? "me" : ""}">
+            <span class="pos ${pos <= 3 && pts(r) > 0 ? "top" + pos : ""}">${pos}</span>
+            <span class="avatar" style="--av:${safeColor(r.color)}">${esc(name[0].toUpperCase())}</span>
+            <span class="who"><span class="nm">${esc(name)}</span>${r.me ? '<span class="pill">toi</span>' : ""}${r.streak ? `<span class="rk-streak" title="Série de ${plural(r.streak, "jour", "jours")}">${icon("flame")}${r.streak}</span>` : ""}</span>
+            <span class="pts">${nf(pts(r))} XP</span></div>`;
+        })
+        .join("");
+      $("#champ", main).innerHTML =
+        leagueMode === "week" && champ
+          ? `<div class="card champ">${icon("crown")}<div>${champ.me ? "<b>Tu as gagné la semaine dernière, bravo !</b>" : `Vainqueur de la semaine dernière : <b>${esc(champ.name)}</b>`}<div class="small muted">${nf(champ.last)} XP</div></div></div>`
+          : "";
+      $("#lnote", main).textContent = offline
+        ? cache
+          ? "Hors ligne : voici le dernier classement connu."
+          : "Impossible de charger le classement. Vérifie ta connexion internet."
+        : rows.length < 2
+          ? "Tu es seul·e pour l'instant : invite tes amis à te rejoindre !"
+          : `${plural(rows.length, "joueur", "joueurs")}. Les autres voient ton pseudo, ta couleur, ton XP et ta série.`;
+      const me = $(".rank-row.me", main);
+      me && me.scrollIntoView({ block: "nearest" });
+    };
+    $("[data-seg=mode]", main).addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      leagueMode = b.dataset.v;
+      draw();
     });
-    const me = $(".rank-row.me", main);
-    me && setTimeout(() => me.scrollIntoView({ block: "nearest" }), 50);
+    $$("[data-seg=mode] button", main).forEach((x) => x.classList.toggle("on", x.dataset.v === leagueMode));
+
+    const cache = online.cached();
+    if (cache) {
+      players = cache.players;
+      draw();
+    }
+    online
+      .load()
+      .then((list) => {
+        players = list;
+        offline = false;
+      })
+      .catch(() => {
+        players = players || [];
+        offline = true;
+      })
+      .then(() => main.isConnected && draw());
+  }
+
+  function joinLeague(main) {
+    const d = state.data;
+    main.innerHTML = `
+      <div class="league-head">
+        <span class="league-cup">${icon("trophy")}</span>
+        <h1>Affronte tes amis</h1>
+        <p class="muted">Chaque semaine, compare ton XP à celui des autres joueurs de Codo. Le classement repart de zéro tous les lundis.</p>
+      </div>
+      <div class="card stack" style="margin-top:16px;gap:10px">
+        <label class="small muted" for="lname">Ton pseudo dans la ligue</label>
+        <input class="text-input" id="lname" maxlength="24" placeholder="Ton prénom ou pseudo" value="${esc(d.name)}">
+        <button class="btn block" data-join>Rejoindre la ligue</button>
+        <p class="small muted">Seuls ton pseudo, ta couleur, ton XP et ta série sont partagés. Tu peux quitter la ligue à tout moment depuis ton profil.</p>
+      </div>`;
+    const inp = $("#lname", main);
+    const btn = $("[data-join]", main);
+    const join = async () => {
+      const name = inp.value.trim();
+      if (!name) {
+        inp.focus();
+        return toast("Choisis d'abord un pseudo", "user");
+      }
+      btn.disabled = true;
+      btn.textContent = "Connexion…";
+      try {
+        await Codo.online.join(name);
+        sound("unlock");
+        toast("Bienvenue dans la ligue !", "trophy");
+        render();
+      } catch (e) {
+        btn.disabled = false;
+        btn.textContent = "Rejoindre la ligue";
+        toast("Connexion impossible. Vérifie ta connexion internet.", "x");
+      }
+    };
+    btn.addEventListener("click", join);
+    inp.addEventListener("keydown", (e) => e.key === "Enter" && join());
+  }
+
+  async function invite() {
+    const url = location.href.split("#")[0];
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "Codo", text: "Viens apprendre à coder avec moi sur Codo, et affronte-moi dans la ligue !", url });
+      } catch (e) {}
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast("Lien copié : envoie-le à tes amis", "copy");
+    } catch (e) {
+      modal({ title: "Invite tes amis", text: "Envoie-leur ce lien :", body: `<input class="text-input" readonly value="${esc(url)}">`, actions: [{ label: "Fermer" }] });
+    }
   }
 
   /* ---------- Profil ---------- */
@@ -340,7 +432,7 @@
       <section class="profile-head">
         <span class="avatar xl" style="--av:${d.color}">${esc(name[0].toUpperCase())}</span>
         <h1>${esc(name)}</h1>
-        <p class="muted small">Membre depuis le ${Codo.longDate(d.joined)} · Ligue ${esc(state.TIERS[d.league.tier].name)}</p>
+        <p class="muted small">Membre depuis le ${Codo.longDate(d.joined)}</p>
         <button class="link-btn small" data-rename>${icon("edit")} Modifier le profil</button>
       </section>
       <div class="section-title"><h2>Statistiques</h2></div>
@@ -374,6 +466,7 @@
         <div class="setting"><div class="lbl"><b>Thème</b></div>
           <div class="seg" data-seg="theme">${[["auto", "Auto"], ["dark", "Sombre"], ["light", "Clair"]].map(([v, l]) => `<button class="${d.settings.theme === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div></div>
         <div class="setting"><div class="lbl"><b>Effets sonores</b></div><button class="switch" role="switch" aria-checked="${d.settings.sound}" aria-label="Effets sonores" data-sound></button></div>
+        ${Codo.online.enabled ? `<div class="setting"><div class="lbl"><b>Ligue en ligne</b><div class="small muted">${Codo.online.joined() ? `Tu joues sous le pseudo « ${esc(d.name)} »` : "Compare ton XP avec tes amis"}</div></div>${Codo.online.joined() ? `<button class="btn sm ghost" data-leave>Quitter</button>` : `<button class="btn sm" data-joinl>Rejoindre</button>`}</div>` : ""}
         <div class="setting"><div class="lbl"><b>Réinitialiser</b><div class="small muted">Efface toute ta progression sur cet appareil</div></div><button class="btn sm ghost" data-reset>Effacer</button></div>
       </div>`;
     const pc = $("#pcourses", main);
@@ -409,9 +502,25 @@
       e.currentTarget.setAttribute("aria-checked", d.settings.sound);
       sound("tap");
     });
+    const joinl = $("[data-joinl]", main);
+    joinl && joinl.addEventListener("click", () => go("/league"));
+    const leave = $("[data-leave]", main);
+    leave &&
+      leave.addEventListener("click", async () => {
+        const ok = await Codo.confirmBox({ title: "Quitter la ligue ?", text: "Ta fiche sera retirée du classement. Ta progression reste sur cet appareil et tu pourras revenir quand tu veux.", ok: "Quitter" });
+        if (!ok) return;
+        try {
+          await Codo.online.leave();
+          toast("Tu as quitté la ligue", "trophy");
+          render();
+        } catch (e) {
+          toast("Connexion impossible. Réessaie quand tu seras en ligne.", "x");
+        }
+      });
     $("[data-reset]", main).addEventListener("click", async () => {
-      const ok = await Codo.confirmBox({ title: "Tout effacer ?", text: "XP, série, leçons terminées, succès et projets seront supprimés de cet appareil. Cette action est définitive.", ok: "Tout effacer" });
+      const ok = await Codo.confirmBox({ title: "Tout effacer ?", text: `XP, série, leçons terminées, succès et projets seront supprimés de cet appareil.${Codo.online.joined() ? " Tu quitteras aussi la ligue." : ""} Cette action est définitive.`, ok: "Tout effacer" });
       if (ok) {
+        await Codo.online.leave().catch(() => {});
         state.reset();
         applyTheme();
         go("/learn");
@@ -432,9 +541,11 @@
         {
           label: "Enregistrer",
           onClick: (back) => {
-            d.name = $("#pname", back).value.trim().slice(0, 24);
+            const name = $("#pname", back).value.trim().slice(0, 24);
+            d.name = name || (Codo.online.joined() ? d.name : ""); // la ligue a besoin d'un pseudo
             d.color = color;
             state.save();
+            Codo.online.sync();
             render();
           },
         },
@@ -513,7 +624,7 @@
         <div class="goal-opts">${goals.map(([v, l, t]) => `<button class="goal-opt ${onb.goal === v ? "on" : ""}" data-goal="${v}"><b>${l}</b><span>${t} · ${v} XP</span></button>`).join("")}</div>
         <div class="onb-foot"><button class="btn block" data-next>Continuer</button></div>`;
     } else {
-      inner = `${dots}<h1>Comment t'appelles-tu ?</h1><p class="muted">Ton nom apparaît dans la ligue et sur tes certificats. Il reste sur cet appareil.</p>
+      inner = `${dots}<h1>Comment t'appelles-tu ?</h1><p class="muted">Ton nom apparaît sur tes certificats et, si tu la rejoins, dans la ligue de tes amis.</p>
         <label class="sr-only" for="onb-name">Ton prénom ou pseudo</label>
         <input class="text-input" id="onb-name" maxlength="24" placeholder="Ton prénom ou pseudo" value="${esc(onb.name)}">
         <div class="onb-foot"><button class="btn block" data-next>Commencer ma première leçon</button><button class="link-btn" data-skip style="padding:8px">Passer</button></div>`;
@@ -585,6 +696,7 @@
   current = location.hash.slice(1) || "/learn";
   Codo.__scrollToCurrent = true;
   render();
+  Codo.online.sync(0); // republie la fiche de ligue (XP gagné hors ligne, nouvelle semaine…)
 
   // Hors ligne : service worker (uniquement servi en http(s), hors cadre intégré).
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol) && !Codo.framed) {

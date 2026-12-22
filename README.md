@@ -3,6 +3,30 @@
 Une appli pour apprendre à coder par petites leçons interactives, sur le modèle de Mimo.
 Tout est en français, fonctionne dans le navigateur (ordinateur ou téléphone), sans compte à créer.
 
+**👉 Jouer : <https://mgc-34.github.io/codo/>**
+
+## Installer l'appli
+
+Codo s'utilise directement sur le site, mais on peut aussi l'installer comme une vraie appli.
+Elle s'ouvre alors dans sa propre fenêtre, avec son icône, et fonctionne **sans internet**.
+Rien d'autre n'est à télécharger, et les mises à jour arrivent toutes seules.
+
+| Appareil | Comment faire |
+|----------|---------------|
+| **Ordinateur, avec Chrome** | Ouvrir le site, puis cliquer sur l'icône d'installation à droite de la barre d'adresse. On peut aussi passer par le menu ⋮ → *Caster, enregistrer et partager* → *Installer la page en tant qu'application*. |
+| **Ordinateur, avec Edge** | Menu … → *Applications* → *Installer ce site en tant qu'application*. |
+| **Mac, avec Safari** | Menu *Fichier* → *Ajouter au Dock*. |
+| **Android, avec Chrome** | Menu ⋮ → *Ajouter à l'écran d'accueil*, puis *Installer*. |
+| **iPhone / iPad, avec Safari** | Bouton *Partager* → *Sur l'écran d'accueil*. |
+
+Firefox sur ordinateur ne sait pas installer ce type d'appli : on y joue simplement dans un onglet.
+
+**Ligue entre amis** : dans l'onglet *Ligue*, choisir un pseudo puis *Rejoindre la ligue*.
+Le bouton *Inviter des amis* envoie le lien du site.
+
+**À savoir** : la progression est enregistrée dans le navigateur de chaque appareil. Elle ne passe
+pas du téléphone à l'ordinateur, et elle disparaît si on efface les données du navigateur.
+
 ## Ce qu'il y a dedans
 
 - **4 cours, 38 leçons, plus de 250 étapes** : Python (14 leçons), JavaScript (10), HTML & CSS (8), SQL (6).
@@ -29,7 +53,7 @@ Le code s'exécute réellement dans le navigateur :
 La progression est enregistrée dans le `localStorage` du navigateur. Seuls les joueurs qui
 rejoignent la ligue publient une fiche en ligne : pseudo, couleur, XP et série.
 
-## Lancer l'appli
+## Lancer l'appli en local
 
 Les fichiers sont statiques : il suffit de les servir avec n'importe quel serveur web.
 
@@ -39,7 +63,8 @@ python3 -m http.server 8000
 ```
 
 Ouvrir `index.html` directement (double-clic) fonctionne aussi, sauf le mode hors ligne.
-Pour la publier, on peut par exemple activer GitHub Pages sur ce dépôt (branche `main`, dossier racine).
+Le site est publié par GitHub Pages depuis la branche `main`, à la racine du dépôt : chaque push sur
+`main` le met à jour en une à deux minutes.
 
 ## Organisation
 

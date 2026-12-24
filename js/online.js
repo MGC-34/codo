@@ -1,8 +1,8 @@
-/* Codo — ligue en ligne entre amis.
+/* Codo — ligue en ligne entre amis, et compteur d'appareils (en fin de fichier).
    Chaque appareil se connecte avec un compte anonyme Firebase, puis publie sa fiche
    (pseudo, couleur, XP de la semaine, XP total, série) dans Cloud Firestore.
    Tout passe par les API REST de Firebase : pas de bibliothèque à charger.
-   La ligue est désactivée tant que js/config.js n'est pas rempli. */
+   Les deux sont désactivés tant que js/config.js n'est pas rempli. */
 (function () {
   "use strict";
   const Codo = window.Codo;
@@ -126,7 +126,10 @@
       chain = chain.then(push).catch(() => {}); // hors ligne : nouvel essai au prochain lancement
     }, delay);
   }
-  window.addEventListener("online", () => sync());
+  window.addEventListener("online", () => {
+    sync();
+    countDevice();
+  });
 
   async function join(name) {
     const d = Codo.state.data;
@@ -196,5 +199,42 @@
     return Math.max(1, Math.ceil((end - Date.now()) / 86400000));
   }
 
-  Codo.online = { enabled, joined, sync, join, leave, load, cached, standings, daysLeft };
+  /* ---------- Compteur d'appareils ---------- */
+  // Chaque appareil crée un document vide dans « opened » à sa première visite, et un autre dans
+  // « installed » la première fois qu'il lance l'appli installée. Le document n'a pour nom qu'un
+  // identifiant tiré au hasard, sans lien avec le compte de la ligue.
+  const COUNT_KEY = "codo.count.v1"; // { id, sent: { opened, installed } }
+  // Seul le vrai site compte : ni les versions de travail (http, file://), ni les navigateurs automatisés.
+  const counting = enabled && !!(emu || (location.protocol === "https:" && !Codo.framed && !navigator.webdriver));
+  const isInstalled = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  function randomId() {
+    const abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    return Array.from(crypto.getRandomValues(new Uint8Array(20)), (n) => abc[n % abc.length]).join("");
+  }
+  async function countDevice() {
+    if (!counting) return;
+    const c = store.get(COUNT_KEY, null) || { id: randomId(), sent: {} };
+    if (!store.set(COUNT_KEY, c)) return; // sans mémoire locale, l'appareil serait recompté à chaque visite
+    for (const kind of isInstalled() ? ["opened", "installed"] : ["opened"]) {
+      if (c.sent[kind]) continue;
+      try {
+        await request("POST", `${DOCS_URL}/${kind}?documentId=${c.id}`, { json: {} });
+      } catch (e) {
+        if (e.status !== 409) continue; // 409 : déjà compté ; sinon, nouvel essai au prochain lancement
+      }
+      c.sent[kind] = true;
+      store.set(COUNT_KEY, c);
+    }
+  }
+  async function deviceCounts() {
+    const count = async (kind) => {
+      const query = { structuredAggregationQuery: { structuredQuery: { from: [{ collectionId: kind }] }, aggregations: [{ alias: "n", count: {} }] } };
+      const r = await request("POST", `${DOCS_URL}:runAggregationQuery`, { json: query });
+      return Number(r[0].result.aggregateFields.n.integerValue);
+    };
+    const [opened, installed] = await Promise.all([count("opened"), count("installed")]);
+    return { opened, installed };
+  }
+
+  Codo.online = { enabled, joined, sync, join, leave, load, cached, standings, daysLeft, countDevice, deviceCounts };
 })();

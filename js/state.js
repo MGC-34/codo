@@ -1,6 +1,7 @@
 /* Codo — état de l'apprenant : progression, XP, série, vies, gemmes, succès.
    Tout est stocké localement dans le navigateur (localStorage) ; seule la fiche de
-   ligue est publiée en ligne, si le joueur rejoint la ligue (voir online.js). */
+   ligue est publiée en ligne, si le joueur rejoint la ligue, en plus d'un compteur
+   anonyme d'appareils (voir online.js). */
 (function () {
   "use strict";
   const Codo = window.Codo;

@@ -1,4 +1,4 @@
-/* Codo — vérifie les règles de sécurité de la ligue (firestore.rules) contre les
+/* Codo — vérifie les règles de sécurité de la ligue et du compteur (firestore.rules) contre les
    émulateurs Firebase, avec les mêmes requêtes REST que l'appli.
    Usage :
      npx firebase-tools emulators:exec --only auth,firestore --project demo-codo "node tools/league-test.js"
@@ -83,7 +83,25 @@ const write = (who, uid, data) => call("PATCH", `${DOCS}/players/${uid}`, { json
   const after = await call("GET", `${DOCS}/players`, { token: b.token });
   check((after.data.documents || []).length === 1, "sa fiche a disparu du classement");
 
-  console.log(failures ? `${failures} problème(s).` : "Règles de la ligue : tout est correct.");
+  /* Compteur d'appareils */
+  const add = (kind, id, data = {}) => call("POST", `${DOCS}/${kind}?documentId=${id}`, { json: data });
+  const count = async (kind) => {
+    const r = await call("POST", `${DOCS}:runAggregationQuery`, { json: { structuredAggregationQuery: { structuredQuery: { from: [{ collectionId: kind }] }, aggregations: [{ alias: "n", count: {} }] } } });
+    return r.status === 200 ? Number(r.data[0].result.aggregateFields.n.integerValue) : "HTTP " + r.status;
+  };
+  const id = (c) => c.repeat(20);
+  check((await count("opened")) === 0 && (await count("installed")) === 0, "le compteur part de zéro");
+  check((await add("opened", id("a"))).status === 200 && (await add("opened", id("b"))).status === 200 && (await add("installed", id("a"))).status === 200, "chaque appareil s'ajoute, sans compte");
+  const again = (await add("opened", id("a"))).status;
+  check([403, 409].includes(again), `le même appareil n'est pas compté deux fois (HTTP ${again})`);
+  check((await add("opened", id("c"), encode({ name: "Léa" }))).status === 403, "refusé : document avec des données");
+  check((await add("opened", "court")).status === 403, "refusé : identifiant mal formé");
+  check((await add("autre", id("a"))).status === 403, "refusé : une autre collection");
+  check((await call("PATCH", `${DOCS}/opened/${id("a")}`, { json: encode({ x: 1 }) })).status === 403, "impossible de modifier un appareil");
+  check((await call("DELETE", `${DOCS}/opened/${id("a")}`, { token: b.token })).status === 403, "impossible de supprimer un appareil");
+  check((await count("opened")) === 2 && (await count("installed")) === 1, "le compte est juste : 2 ouvertures, 1 installation");
+
+  console.log(failures ? `${failures} problème(s).` : "Règles de la ligue et du compteur : tout est correct.");
   process.exit(failures ? 1 : 0);
 })().catch((e) => {
   console.error(e);

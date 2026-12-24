@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Codo — règles de sécurité de la ligue en ligne (Cloud Firestore).
+// Codo — règles de sécurité de la ligue en ligne et du compteur (Cloud Firestore).
 // À coller dans la console Firebase : Firestore Database > Règles > Publier.
 //
 // Chaque appareil se connecte avec un compte anonyme. Un joueur peut lire le
@@ -29,6 +29,20 @@ service cloud.firestore {
         && request.auth.uid == uid
         && validPlayer(request.resource.data);
       allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Compteur d'appareils : un document vide par appareil, nommé par un identifiant
+    // tiré au hasard. On peut en ajouter et les compter, jamais les modifier ni les supprimer.
+    function emptyDevice(id) {
+      return id.matches('^[A-Za-z0-9]{20}$') && request.resource.data.keys().size() == 0;
+    }
+    match /opened/{id} {
+      allow list: if true;
+      allow create: if emptyDevice(id);
+    }
+    match /installed/{id} {
+      allow list: if true;
+      allow create: if emptyDevice(id);
     }
   }
 }

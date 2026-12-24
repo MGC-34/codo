@@ -244,7 +244,7 @@
       document.removeEventListener("keydown", esc_);
       closePop = null;
     };
-    setTimeout(() => document.addEventListener("click", off), 0);
+    setTimeout(() => pop.isConnected && document.addEventListener("click", off), 0); // déjà refermée : rien à écouter
     document.addEventListener("keydown", esc_);
     const b = $(".btn", pop);
     if (b) {
@@ -485,7 +485,10 @@
         <div class="setting"><div class="lbl"><b>${L("Effets sonores", "Sound effects")}</b></div><button class="switch" role="switch" aria-checked="${d.settings.sound}" aria-label="${L("Effets sonores", "Sound effects")}" data-sound></button></div>
         ${Codo.online.enabled ? `<div class="setting"><div class="lbl"><b>${L("Ligue en ligne", "Online league")}</b><div class="small muted">${Codo.online.joined() ? L(`Tu joues sous le pseudo « ${esc(d.name)} »`, `You play as “${esc(d.name)}”`) : L("Compare ton XP avec tes amis", "Compare your XP with your friends")}</div></div>${Codo.online.joined() ? `<button class="btn sm ghost" data-leave>${L("Quitter", "Leave")}</button>` : `<button class="btn sm" data-joinl>${L("Rejoindre", "Join")}</button>`}</div>` : ""}
         <div class="setting"><div class="lbl"><b>${L("Réinitialiser", "Reset")}</b><div class="small muted">${L("Efface toute ta progression sur cet appareil", "Erases all your progress on this device")}</div></div><button class="btn sm ghost" data-reset>${L("Effacer", "Erase")}</button></div>
-      </div>`;
+      </div>
+      ${Codo.online.enabled ? `<p class="small muted league-note">${L("Codo compte les appareils qui l'utilisent, de façon anonyme.", "Codo counts the devices that use it, anonymously.")} <button class="link-btn small" data-count>${L("Voir le compteur", "See the counter")}</button></p>` : ""}`;
+    const cnt = $("[data-count]", main);
+    cnt && cnt.addEventListener("click", () => go("/count"));
     const pc = $("#pcourses", main);
     courses.list.forEach((c) => {
       const p = state.courseProgress(c);
@@ -588,6 +591,31 @@
       color = b.dataset.c;
       $$("[data-c]", wrap).forEach((x) => (x.style.outline = x === b ? "3px solid var(--text)" : "0"));
     });
+  }
+
+  /* ---------- Compteur d'appareils ---------- */
+  function countScreen() {
+    const main = shell("/profile", `<button class="icon-btn" data-back aria-label="${L("Retour", "Back")}">${icon("chevLeft")}</button><h2 style="font-size:1.15rem">${L("Compteur", "Counter")}</h2>${statsHtml()}`);
+    $("[data-back]", app).addEventListener("click", () => go("/profile"));
+    main.innerHTML = `
+      <div class="stat-grid" style="margin-top:14px" aria-live="polite">
+        <div class="stat-card"><span class="ic" style="color:var(--brand)">${icon("globe")}</span><b data-n="opened">…</b><span class="lb">${L("Appareils qui ont ouvert Codo", "Devices that opened Codo")}</span></div>
+        <div class="stat-card"><span class="ic" style="color:var(--good)">${icon("award")}</span><b data-n="installed">…</b><span class="lb">${L("Appareils qui ont lancé l'appli installée", "Devices that launched the installed app")}</span></div>
+      </div>
+      <p class="small muted league-note" id="cnote">${L(
+        "Chaque appareil compte une seule fois, avec un identifiant tiré au hasard : ni nom, ni pseudo, ni adresse.",
+        "Each device counts only once, with a random identifier: no name, nickname or address."
+      )}</p>`;
+    Codo.online.deviceCounts().then(
+      (n) => Object.keys(n).forEach((k) => ($(`[data-n=${k}]`, main).textContent = nf(n[k]))),
+      (e) => {
+        $$("[data-n]", main).forEach((b) => (b.textContent = "–"));
+        $("#cnote", main).textContent =
+          e.status === 403
+            ? L("Le compteur n'est pas encore activé : il faut publier les nouvelles règles dans la console Firebase.", "The counter isn't active yet: the new rules need to be published in the Firebase console.")
+            : L("Impossible de charger le compteur. Vérifie ta connexion internet.", "Couldn't load the counter. Check your internet connection.");
+      }
+    );
   }
 
   /* ---------- Certificat ---------- */
@@ -717,6 +745,7 @@
     if (a === "league") return leagueScreen();
     if (a === "profile") return profileScreen();
     if (a === "cert") return certScreen(b);
+    if (a === "count" && Codo.online.enabled) return countScreen();
     return learnScreen();
   }
   Codo.render = render;
@@ -728,6 +757,7 @@
   Codo.__scrollToCurrent = true;
   render();
   Codo.online.sync(0); // republie la fiche de ligue (XP gagné hors ligne, nouvelle semaine…)
+  Codo.online.countDevice();
 
   // Hors ligne : service worker (uniquement servi en http(s), hors cadre intégré).
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol) && !Codo.framed) {

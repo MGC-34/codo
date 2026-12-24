@@ -84,6 +84,29 @@ l'onglet **Ligue** de l'appli, choisis un pseudo et clique sur **Rejoindre la li
 - **Quitter la ligue.** Depuis son profil, chacun peut quitter la ligue, ce qui supprime
   sa fiche.
 
+## Compteur d'appareils
+
+La même base compte les appareils. Chacun ajoute un document **vide**, nommé par un identifiant
+tiré au hasard et sans lien avec la ligue :
+
+- dans `opened`, à la première visite ;
+- dans `installed`, au premier lancement de l'appli **installée**.
+
+Le total s'affiche dans l'appli : bas du *Profil* → *Voir le compteur*. Toute personne qui a
+l'adresse du site peut le voir.
+
+Si ta base date d'avant le compteur, publie à nouveau les règles : **Firestore Database** →
+**Règles** → remplace tout par le contenu de [`firestore.rules`](../firestore.rules) → **Publier**.
+En attendant, la ligue marche normalement et les appareils sont comptés à leur prochaine visite.
+
+Le chiffre est une bonne estimation, pas un compte exact :
+
+- effacer les données du navigateur ou jouer en navigation privée recrée un appareil ;
+- sur iPhone, Safari et l'appli installée ont chacun leur mémoire : l'appareil compte alors
+  deux fois dans les ouvertures ;
+- une installation n'est comptée qu'au premier lancement avec internet, et une désinstallation
+  ne se voit pas.
+
 ## Tester les règles en local
 
 Les émulateurs Firebase rejouent tout sans toucher au vrai projet. Il faut Java et Node :

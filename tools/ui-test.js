@@ -171,7 +171,9 @@ async function answerStep(page) {
   if (EMU) await rest("DELETE", `http://${FS_EMU}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`);
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
-  page.on("console", (m) => m.type() === "error" && !/fonts\.(googleapis|gstatic)|(chat|cat)\.jpg/.test(m.text() + (m.location().url || "")) && errors.push("console: " + m.text() + " " + (m.location().url || "")));
+  // Compteur : un envoi coupé par un rechargement est refait avec le même identifiant, et la base répond 409 (déjà compté).
+  const recount = (m) => /status of 409/.test(m.text()) && /\/(opened|installed)\?documentId=/.test(m.location().url || "");
+  page.on("console", (m) => m.type() === "error" && !recount(m) && !/fonts\.(googleapis|gstatic)|(chat|cat)\.jpg/.test(m.text() + (m.location().url || "")) && errors.push("console: " + m.text() + " " + (m.location().url || "")));
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
 
   /* Accueil */
@@ -302,6 +304,33 @@ async function answerStep(page) {
   await page.waitForSelector(".popover");
   await shot(page, "11-popover");
   if (EMU) {
+    /* Compteur : cet appareil compte une fois, même après un rechargement ; l'appli installée compte à part */
+    const counts = async (p) => {
+      await p.evaluate(() => Codo.go("/profile"));
+      await p.click("[data-count]");
+      await p.waitForFunction(() => /^\d/.test(document.querySelector("[data-n=installed]").textContent));
+      return p.$$eval("[data-n]", (els) => els.map((e) => e.textContent).join("/"));
+    };
+    if ((await counts(page)) !== "1/0") fail("compteur : 1 ouverture et 0 installation attendues, obtenu " + (await counts(page)));
+    await page.reload();
+    await page.waitForTimeout(800);
+    if ((await counts(page)) !== "1/0") fail("compteur : un rechargement ne doit pas recompter l'appareil, obtenu " + (await counts(page)));
+    const inst = await browser.newContext();
+    await inst.addInitScript((c) => {
+      window.CODO_CONFIG = c;
+      const real = window.matchMedia.bind(window);
+      window.matchMedia = (q) => (/standalone/.test(q) ? { matches: true } : real(q)); // comme une appli installée
+    }, CODO_CONFIG);
+    const ip = await inst.newPage();
+    await ip.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    for (let i = 0; i < 2; i++) {
+      await ip.goto(url);
+      await ip.waitForTimeout(800);
+    }
+    await inst.close();
+    if ((await counts(page)) !== "2/1") fail("compteur : 2 ouvertures et 1 installation attendues, obtenu " + (await counts(page)));
+    await shot(page, "12-compteur");
+
     /* Ligue en ligne, contre les émulateurs */
     log("ligue");
     const friendToken = await addFriend(page);

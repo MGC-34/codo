@@ -64,6 +64,10 @@ Le code s'exécute réellement dans le navigateur :
 La progression est enregistrée dans le `localStorage` du navigateur. Seuls les joueurs qui
 rejoignent la ligue publient une fiche en ligne : pseudo, couleur, XP et série.
 
+**Compteur** : Codo compte les appareils qui l'ont ouvert et ceux qui ont lancé l'appli installée,
+avec un identifiant tiré au hasard, sans nom ni pseudo. Le résultat se lit en bas du *Profil* →
+*Voir le compteur*, ou sur <https://mgc-34.github.io/codo/#/count>.
+
 ## Lancer l'appli en local
 
 Les fichiers sont statiques : il suffit de les servir avec n'importe quel serveur web.
@@ -94,12 +98,12 @@ Le site est publié par GitHub Pages depuis la branche `main`, à la racine du d
 │   ├── editor.js         éditeur de code (indentation, paires, barre de symboles)
 │   ├── lesson.js         lecteur de leçon et types d'exercices
 │   ├── playground.js     terrain de jeu
-│   ├── online.js         ligue en ligne (compte anonyme + Firestore, via REST)
+│   ├── online.js         ligue en ligne et compteur d'appareils (Firestore, via REST)
 │   └── app.js            navigation et écrans
 ├── vendor/               Skulpt et sql.js
 ├── tools/                vérifications automatiques
 ├── docs/ligue.md         mise en place de la ligue en ligne
-├── firestore.rules       règles de sécurité de la base de la ligue
+├── firestore.rules       règles de sécurité de la base (ligue et compteur)
 ├── sw.js, manifest.webmanifest, manifest.en.webmanifest, icon.svg
 ```
 

@@ -1,9 +1,19 @@
 # Codo
 
 Une appli pour apprendre à coder par petites leçons interactives, sur le modèle de Mimo.
-Tout est en français, fonctionne dans le navigateur (ordinateur ou téléphone), sans compte à créer.
+Elle est **en français et en anglais**, fonctionne dans le navigateur (ordinateur ou téléphone), sans compte à créer.
 
 **👉 Jouer : <https://mgc-34.github.io/codo/>**
+
+> 🇬🇧 **In English:** Codo teaches you to code with short interactive lessons (Python, JavaScript,
+> HTML & CSS, SQL). Open the link above and press **English** on the first screen. You can switch
+> languages at any time in *Profile → Settings*; your progress is kept.
+
+## Changer de langue
+
+Le français est la langue par défaut. Pour passer en anglais (ou revenir au français), appuyer sur
+**English** dès l'écran d'accueil, ou plus tard dans *Profil → Réglages → Langue*. Tout change :
+l'interface, les leçons, les exemples de code et la base SQL. La progression, elle, reste la même.
 
 ## Installer l'appli
 
@@ -39,6 +49,7 @@ pas du téléphone à l'ordinateur, et elle disparaît si on efface les données
   avec le vainqueur de la semaine précédente (Firebase, gratuit ; voir [docs/ligue.md](docs/ligue.md)).
 - **Terrain de jeu** : projets libres en Python (avec `input()`), JavaScript, page web
   (HTML/CSS/JS avec aperçu en direct) et SQL (base d'exemple d'une boutique), enregistrés sur l'appareil.
+- **Deux langues** : français et anglais, au choix.
 - **Hors ligne** : installable comme une appli (PWA), tout fonctionne sans connexion.
 
 Le code s'exécute réellement dans le navigateur :
@@ -73,11 +84,12 @@ Le site est publié par GitHub Pages depuis la branche `main`, à la racine du d
 ├── index.html            point d'entrée
 ├── css/app.css           thème (sombre par défaut, clair en option) et composants
 ├── js/
-│   ├── util.js           DOM, icônes, sons, confettis, modales, stockage
+│   ├── util.js           langue, DOM, icônes, sons, confettis, modales, stockage
 │   ├── highlight.js      coloration syntaxique (Python, JS, HTML, CSS, SQL)
 │   ├── config.js         configuration de la ligue en ligne (projet Firebase)
 │   ├── state.js          progression, XP, série, vies, succès
-│   ├── courses/*.js      contenu des cours
+│   ├── courses/*.js      contenu des cours en français
+│   ├── courses/en/*.js   les mêmes cours en anglais
 │   ├── runtimes.js       exécution du code
 │   ├── editor.js         éditeur de code (indentation, paires, barre de symboles)
 │   ├── lesson.js         lecteur de leçon et types d'exercices
@@ -88,12 +100,13 @@ Le site est publié par GitHub Pages depuis la branche `main`, à la racine du d
 ├── tools/                vérifications automatiques
 ├── docs/ligue.md         mise en place de la ligue en ligne
 ├── firestore.rules       règles de sécurité de la base de la ligue
-├── sw.js, manifest.webmanifest, icon.svg
+├── sw.js, manifest.webmanifest, manifest.en.webmanifest, icon.svg
 ```
 
 ## Ajouter une leçon
 
-Chaque cours est un fichier de `js/courses/`. Une leçon est une liste d'étapes :
+Chaque cours est un fichier de `js/courses/`, avec sa version anglaise dans `js/courses/en/`.
+Une leçon est une liste d'étapes :
 
 ```js
 { t: "learn",  md: "Texte avec **gras** et `code`", code: `print("Salut")`, out: "Salut" },
@@ -108,11 +121,16 @@ Les blancs des exercices s'écrivent `⟦réponse⟧` (plusieurs réponses accep
 Un défi compare la sortie du programme de l'apprenant à celle de `solution` ; `free: true`
 accepte n'importe quelle sortie, `dom` vérifie la présence d'éléments HTML.
 
+La version anglaise doit garder les mêmes identifiants et les mêmes étapes, dans le même ordre :
+c'est ce qui permet de changer de langue sans perdre sa progression. Dans l'interface, chaque texte
+s'écrit dans les deux langues au même endroit : `L("Continuer", "Continue")`.
+
 ## Vérifications
 
 ```sh
-node tools/check-content.js   # structure, sorties annoncées (Skulpt + CPython), solutions des défis
+node tools/check-content.js   # les deux langues : structure, sorties annoncées, réponses, solutions, alignement
 node tools/ui-test.js shots/  # joue les 38 leçons dans Chromium (Playwright) et prend des captures
+CODO_LANG=en node tools/ui-test.js shots-en/  # la même chose en anglais, et signale tout texte resté en français
 ```
 
 Avec les émulateurs Firebase (Java requis), on teste aussi la ligue, sans toucher au vrai projet :

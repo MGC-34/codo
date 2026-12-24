@@ -3,27 +3,28 @@
 (function () {
   "use strict";
   const Codo = window.Codo;
-  const { $, $$, esc, html, icon, state, toast, sound } = Codo;
+  const { L, $, $$, esc, html, icon, state, toast, sound } = Codo;
 
   const TYPES = {
-    web: { label: "Page web", desc: "HTML, CSS et JavaScript avec aperçu en direct", badge: "</>", color: "#ff7a45", ink: "#fff", files: [["html", "index.html", "html"], ["css", "style.css", "css"], ["js", "script.js", "javascript"]] },
-    python: { label: "Python", desc: "Console interactive, avec input()", badge: "Py", color: "#3d9be9", ink: "#fff", files: [["main", "main.py", "python"]] },
-    javascript: { label: "JavaScript", desc: "Scripts et console.log()", badge: "JS", color: "#f2c94c", ink: "#2b2200", files: [["main", "script.js", "javascript"]] },
-    sql: { label: "SQL", desc: "Base d'exemple : produits, clients, commandes", badge: "SQL", color: "#2bc5a4", ink: "#062a22", files: [["main", "requete.sql", "sql"]] },
+    web: { label: L("Page web", "Web page"), desc: L("HTML, CSS et JavaScript avec aperçu en direct", "HTML, CSS and JavaScript with a live preview"), badge: "</>", color: "#ff7a45", ink: "#fff", files: [["html", "index.html", "html"], ["css", "style.css", "css"], ["js", "script.js", "javascript"]] },
+    python: { label: "Python", desc: L("Console interactive, avec input()", "Interactive console, with input()"), badge: "Py", color: "#3d9be9", ink: "#fff", files: [["main", "main.py", "python"]] },
+    javascript: { label: "JavaScript", desc: L("Scripts et console.log()", "Scripts and console.log()"), badge: "JS", color: "#f2c94c", ink: "#2b2200", files: [["main", "script.js", "javascript"]] },
+    sql: { label: "SQL", desc: L("Base d'exemple : produits, clients, commandes", "Sample database: products, customers, orders"), badge: "SQL", color: "#2bc5a4", ink: "#062a22", files: [["main", L("requete.sql", "query.sql"), "sql"]] },
   };
 
   const BLANK = {
     web: {
-      html: "<h1>Ma page</h1>\n<p>Modifie le code : l'aperçu se met à jour tout seul.</p>\n",
+      html: L("<h1>Ma page</h1>\n<p>Modifie le code : l'aperçu se met à jour tout seul.</p>\n", "<h1>My page</h1>\n<p>Edit the code: the preview updates by itself.</p>\n"),
       css: "body {\n  font-family: system-ui, sans-serif;\n  padding: 24px;\n}\n\nh1 {\n  color: #3a6cf4;\n}\n",
-      js: 'console.log("La page est prête !");\n',
+      js: L('console.log("La page est prête !");\n', 'console.log("The page is ready!");\n'),
     },
-    python: { main: 'print("Bonjour, le monde !")\n' },
-    javascript: { main: 'console.log("Bonjour, le monde !");\n' },
-    sql: { main: "SELECT * FROM produits;\n" },
+    python: { main: L('print("Bonjour, le monde !")\n', 'print("Hello, world!")\n') },
+    javascript: { main: L('console.log("Bonjour, le monde !");\n', 'console.log("Hello, world!");\n') },
+    sql: { main: L("SELECT * FROM produits;\n", "SELECT * FROM products;\n") },
   };
 
-  const EXAMPLES = [
+  // Projets d'exemple, dans le même ordre dans les deux langues.
+  const EXAMPLES_FR = [
     {
       name: "Devine le nombre",
       type: "python",
@@ -169,6 +170,94 @@ console.log("Notes au-dessus de 12 :", notes.filter((n) => n > 12));
       },
     },
   ];
+  const EXAMPLES_EN = [
+    {
+      name: "Guess the number",
+      type: "python",
+      files: {
+        main: `import random
+
+secret = random.randint(1, 20)
+attempts = 0
+print("I picked a number between 1 and 20.")
+
+while True:
+    guess = int(input("Your guess: "))
+    attempts += 1
+    if guess < secret:
+        print("Higher!")
+    elif guess > secret:
+        print("Lower!")
+    else:
+        print(f"Well done! Number of attempts: {attempts}")
+        break
+`,
+      },
+    },
+    {
+      name: "Business card",
+      type: "web",
+      files: {
+        html: `<div class="card">
+  <div class="initial">C</div>
+  <h1>Camille Martin</h1>
+  <p class="job">Future web developer</p>
+  <ul class="tags">
+    <li>HTML</li>
+    <li>CSS</li>
+    <li>JavaScript</li>
+  </ul>
+  <button id="button">Say hello</button>
+  <p id="message"></p>
+</div>
+`,
+        css: EXAMPLES_FR[1].files.css.replace(".carte {", ".card {").replace(".initiale {", ".initial {").replace(".metier {", ".job {"),
+        js: `const button = document.getElementById("button");
+const message = document.getElementById("message");
+let clicks = 0;
+
+button.addEventListener("click", () => {
+  clicks++;
+  message.textContent = "Hello! Thanks for stopping by (" + clicks + ")";
+  console.log("Click number", clicks);
+});
+`,
+      },
+    },
+    {
+      name: "Top customers",
+      type: "sql",
+      files: {
+        main: `-- Total amount spent by each customer
+SELECT c.first_name, c.city,
+       ROUND(SUM(p.price * o.quantity), 2) AS total
+FROM orders o
+JOIN customers c ON c.id = o.customer_id
+JOIN products p ON p.id = o.product_id
+GROUP BY c.id
+ORDER BY total DESC;
+`,
+      },
+    },
+    {
+      name: "Grade statistics",
+      type: "javascript",
+      files: {
+        main: `const grades = [12, 15.5, 9, 17, 13];
+
+const total = grades.reduce((sum, n) => sum + n, 0);
+const average = total / grades.length;
+
+console.log("Grades:", grades);
+console.log("Average:", average.toFixed(2));
+console.log("Best grade:", Math.max(...grades));
+console.log("Grades above 12:", grades.filter((n) => n > 12));
+`,
+      },
+    },
+  ];
+  const EXAMPLES = L(EXAMPLES_FR, EXAMPLES_EN);
+  const OTHER_EXAMPLES = L(EXAMPLES_EN, EXAMPLES_FR);
 
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
@@ -176,9 +265,14 @@ console.log("Notes au-dessus de 12 :", notes.filter((n) => n > 12));
     const d = state.data;
     if (!Array.isArray(d.projects)) {
       const t = Date.now();
-      d.projects = EXAMPLES.map((e, i) => ({ id: uid() + i, name: e.name, type: e.type, files: { ...e.files }, updated: t - i * 60000, example: true }));
+      d.projects = EXAMPLES.map((e, i) => ({ id: uid() + i, name: e.name, type: e.type, lang: Codo.lang, files: { ...e.files }, updated: t - i * 60000, example: true }));
       state.save();
     }
+    // Après un changement de langue, les exemples jamais modifiés passent dans la nouvelle langue.
+    d.projects.forEach((p) => {
+      const i = p.example ? OTHER_EXAMPLES.findIndex((e) => e.name === p.name) : -1;
+      if (i >= 0) Object.assign(p, { name: EXAMPLES[i].name, lang: Codo.lang, files: { ...EXAMPLES[i].files } });
+    });
     return d.projects;
   }
   function find(id) {
@@ -186,12 +280,12 @@ console.log("Notes au-dessus de 12 :", notes.filter((n) => n > 12));
   }
   function ago(ts) {
     const m = Math.round((Date.now() - ts) / 60000);
-    if (m < 1) return "à l'instant";
-    if (m < 60) return `il y a ${m} min`;
+    if (m < 1) return L("à l'instant", "just now");
+    if (m < 60) return L(`il y a ${m} min`, `${m} min ago`);
     const h = Math.round(m / 60);
-    if (h < 24) return `il y a ${h} h`;
+    if (h < 24) return L(`il y a ${h} h`, `${h} h ago`);
     const d = Math.round(h / 24);
-    return `il y a ${Codo.plural(d, "jour", "jours")}`;
+    return L(`il y a ${Codo.plural(d, "jour", "jours")}`, `${Codo.plural(d, "day", "days")} ago`);
   }
   function typeBadge(t) {
     const T = TYPES[t];
@@ -200,30 +294,30 @@ console.log("Notes au-dessus de 12 :", notes.filter((n) => n > 12));
 
   /* ---------- Liste des projets ---------- */
   function listScreen(shell, statsHtml) {
-    const main = shell("/code", `<h2 style="font-size:1.15rem">Terrain de jeu</h2>${statsHtml()}`);
+    const main = shell("/code", `<h2 style="font-size:1.15rem">${L("Terrain de jeu", "Playground")}</h2>${statsHtml()}`);
     const list = projects().slice().sort((a, b) => b.updated - a.updated);
     main.innerHTML = `
-      <p class="muted" style="margin:6px 0 14px">Écris du code libre, exécute-le et garde tes projets sur cet appareil.</p>
-      <div class="section-title" style="margin-top:8px"><h2>Nouveau projet</h2></div>
+      <p class="muted" style="margin:6px 0 14px">${L("Écris du code libre, exécute-le et garde tes projets sur cet appareil.", "Write any code you like, run it and keep your projects on this device.")}</p>
+      <div class="section-title" style="margin-top:8px"><h2>${L("Nouveau projet", "New project")}</h2></div>
       <div class="tpl-grid">${Object.entries(TYPES)
         .map(([k, T]) => `<button class="tpl" data-new="${k}" style="--course:${T.color}">${typeBadge(k)}<b>${esc(T.label)}</b><span class="desc">${esc(T.desc)}</span></button>`)
         .join("")}</div>
-      <div class="section-title"><h2>Mes projets</h2><span class="small muted tnum">${list.length}</span></div>
+      <div class="section-title"><h2>${L("Mes projets", "My projects")}</h2><span class="small muted tnum">${list.length}</span></div>
       <div class="proj-list">${
         list.length
           ? list
               .map(
                 (p) => `<button class="proj" data-open="${esc(p.id)}">${typeBadge(p.type)}
-            <div style="min-width:0"><div class="nm">${esc(p.name)} ${p.example ? '<span class="pill">Exemple</span>' : ""}</div><div class="meta">${esc(TYPES[p.type].label)} · modifié ${ago(p.updated)}</div></div>${icon("chevRight")}</button>`
+            <div style="min-width:0"><div class="nm">${esc(p.name)} ${p.example ? `<span class="pill">${L("Exemple", "Example")}</span>` : ""}</div><div class="meta">${esc(TYPES[p.type].label)} · ${L("modifié", "edited")} ${ago(p.updated)}</div></div>${icon("chevRight")}</button>`
               )
               .join("")
-          : `<div class="empty">${icon("code")}<b>Aucun projet pour l'instant</b><span>Choisis un type de projet ci-dessus pour commencer.</span></div>`
+          : `<div class="empty">${icon("code")}<b>${L("Aucun projet pour l'instant", "No projects yet")}</b><span>${L("Choisis un type de projet ci-dessus pour commencer.", "Choose a project type above to get started.")}</span></div>`
       }</div>`;
     $$("[data-new]", main).forEach((b) =>
       b.addEventListener("click", () => {
         const type = b.dataset.new;
         const n = projects().filter((p) => p.type === type && !p.example).length + 1;
-        const p = { id: uid(), name: `Mon projet ${TYPES[type].label} ${n}`, type, files: { ...BLANK[type] }, updated: Date.now() };
+        const p = { id: uid(), name: L(`Mon projet ${TYPES[type].label} ${n}`, `My ${TYPES[type].label} project ${n}`), type, lang: Codo.lang, files: { ...BLANK[type] }, updated: Date.now() };
         projects().push(p);
         state.save();
         sound("tap");
@@ -239,7 +333,7 @@ console.log("Notes au-dessus de 12 :", notes.filter((n) => n > 12));
     cleanup && cleanup();
     const p = find(id);
     if (!p) {
-      toast("Ce projet n'existe plus", "file");
+      toast(L("Ce projet n'existe plus", "This project no longer exists"), "file");
       return Codo.go("/code");
     }
     const T = TYPES[p.type];
@@ -248,21 +342,21 @@ console.log("Notes au-dessus de 12 :", notes.filter((n) => n > 12));
     app.innerHTML = "";
     const root = html(`<div class="ide">
       <div class="ide-head">
-        <button class="icon-btn" data-back aria-label="Retour aux projets">${icon("chevLeft")}</button>
+        <button class="icon-btn" data-back aria-label="${L("Retour aux projets", "Back to projects")}">${icon("chevLeft")}</button>
         ${typeBadge(p.type)}
-        <label class="sr-only" for="pj-name">Nom du projet</label>
+        <label class="sr-only" for="pj-name">${L("Nom du projet", "Project name")}</label>
         <input class="ide-name" id="pj-name" maxlength="40" value="${esc(p.name)}">
-        <button class="icon-btn" data-del aria-label="Supprimer le projet">${icon("trash")}</button>
-        <button class="btn sm good" data-run aria-label="${p.type === "web" ? "Actualiser l'aperçu" : "Exécuter le programme"}">${icon("play")}<span>${p.type === "web" ? "Actualiser" : "Exécuter"}</span></button>
+        <button class="icon-btn" data-del aria-label="${L("Supprimer le projet", "Delete the project")}">${icon("trash")}</button>
+        <button class="btn sm good" data-run aria-label="${p.type === "web" ? L("Actualiser l'aperçu", "Refresh the preview") : L("Exécuter le programme", "Run the program")}">${icon("play")}<span>${p.type === "web" ? L("Actualiser", "Refresh") : L("Exécuter", "Run")}</span></button>
       </div>
       <div class="ide-bar">
         ${T.files.length > 1 ? `<div class="ide-tabs" role="tablist">${T.files.map(([k, name]) => `<button class="ide-tab ${k === file ? "on" : ""}" data-file="${k}" role="tab">${name}</button>`).join("")}</div>` : ""}
-        <div class="seg ide-mobile-seg" role="tablist"><button class="on" data-view="code">Code</button><button data-view="out">${p.type === "web" ? "Aperçu" : "Résultat"}</button></div>
+        <div class="seg ide-mobile-seg" role="tablist"><button class="on" data-view="code">Code</button><button data-view="out">${p.type === "web" ? L("Aperçu", "Preview") : L("Résultat", "Result")}</button></div>
       </div>
       <div class="ide-body">
         <div class="ide-pane ide-edit"></div>
         <div class="ide-pane ide-out">
-          <div class="out-head"><span>${p.type === "web" ? "Aperçu" : p.type === "sql" ? "Résultats" : "Console"}</span><span class="spacer"></span>${p.type === "web" ? "" : `<button class="link-btn small" data-clear>Effacer</button>`}</div>
+          <div class="out-head"><span>${p.type === "web" ? L("Aperçu", "Preview") : p.type === "sql" ? L("Résultats", "Results") : "Console"}</span><span class="spacer"></span>${p.type === "web" ? "" : `<button class="link-btn small" data-clear>${L("Effacer", "Clear")}</button>`}</div>
           <div class="out-body ${p.type === "web" ? "preview" : ""}"><div class="console"></div></div>
         </div>
       </div>
@@ -319,7 +413,7 @@ console.log("Notes au-dessus de 12 :", notes.filter((n) => n > 12));
     function ask(promptText) {
       if (promptText) log(promptText);
       return new Promise((resolve) => {
-        const row = html(`<form class="console-input"><input aria-label="Réponse au programme" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn sm">Envoyer</button></form>`);
+        const row = html(`<form class="console-input"><input aria-label="${L("Réponse au programme", "Answer to the program")}" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn sm">${L("Envoyer", "Send")}</button></form>`);
         con.appendChild(row);
         const inp = $("input", row);
         if (isMobile()) setView("out");
@@ -335,8 +429,10 @@ console.log("Notes au-dessus de 12 :", notes.filter((n) => n > 12));
       });
     }
 
+    // Un projet SQL garde la base de la langue dans laquelle il a été créé, pour que ses requêtes marchent toujours.
+    const sample = p.lang || "fr";
     function showSchema() {
-      con.innerHTML = `<div class="schema"><b style="color:var(--text)">Tables disponibles</b>${Codo.runtimes.SAMPLE_SCHEMA.map((s) => `<span>${esc(s)}</span>`).join("")}<span class="sys">Appuie sur Exécuter pour lancer ta requête.</span></div>`;
+      con.innerHTML = `<div class="schema"><b style="color:var(--text)">${L("Tables disponibles", "Available tables")}</b>${Codo.runtimes.SAMPLES[sample].schema.map((s) => `<span>${esc(s)}</span>`).join("")}<span class="sys">${L("Appuie sur Exécuter pour lancer ta requête.", "Press Run to execute your query.")}</span></div>`;
     }
 
     let running = false;
@@ -373,13 +469,14 @@ console.log("Notes au-dessus de 12 :", notes.filter((n) => n > 12));
       const res = await Codo.runtimes.run(p.type, p.files.main, {
         onOut: (t, cls) => log(t, cls),
         onInput: ask,
+        sample,
         onTable: (t) => {
           const w = html(`<div style="margin-bottom:10px"></div>`);
-          w.innerHTML = Codo.runtimes.tableHtml(t) + `<span class="sys small">${Codo.plural(t.values.length, "ligne", "lignes")}</span>`;
+          w.innerHTML = Codo.runtimes.tableHtml(t) + `<span class="sys small">${Codo.plural(t.values.length, L("ligne", "row"), L("lignes", "rows"))}</span>`;
           con.appendChild(w);
         },
       });
-      if (p.type !== "sql") log(`\n${res.ok ? "Terminé" : "Arrêté"} en ${Math.round(performance.now() - t0)} ms\n`, "sys");
+      if (p.type !== "sql") log(`\n${res.ok ? L("Terminé en", "Finished in") : L("Arrêté en", "Stopped after")} ${Math.round(performance.now() - t0)} ms\n`, "sys");
       rb.disabled = false;
       running = false;
       state.noteRun();
@@ -388,7 +485,7 @@ console.log("Notes au-dessus de 12 :", notes.filter((n) => n > 12));
     mountEditor();
     if (p.type === "web") run(true);
     else if (p.type === "sql") showSchema();
-    else log(`Appuie sur Exécuter (ou Ctrl + Entrée) pour lancer ton programme.\n`, "sys");
+    else log(L("Appuie sur Exécuter (ou Ctrl + Entrée) pour lancer ton programme.\n", "Press Run (or Ctrl + Enter) to start your program.\n"), "sys");
 
     $$("[data-file]", root).forEach((b) =>
       b.addEventListener("click", () => {
@@ -418,11 +515,11 @@ console.log("Notes au-dessus de 12 :", notes.filter((n) => n > 12));
       Codo.go("/code");
     });
     $("[data-del]", root).addEventListener("click", async () => {
-      const ok = await Codo.confirmBox({ title: "Supprimer ce projet ?", text: `« ${p.name} » sera définitivement supprimé de cet appareil.`, ok: "Supprimer" });
+      const ok = await Codo.confirmBox({ title: L("Supprimer ce projet ?", "Delete this project?"), text: L(`« ${p.name} » sera définitivement supprimé de cet appareil.`, `“${p.name}” will be permanently deleted from this device.`), ok: L("Supprimer", "Delete") });
       if (!ok) return;
       state.data.projects = projects().filter((x) => x !== p);
       state.save();
-      toast("Projet supprimé", "trash");
+      toast(L("Projet supprimé", "Project deleted"), "trash");
       Codo.go("/code");
     });
     cleanup = () => {

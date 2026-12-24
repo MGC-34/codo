@@ -3,6 +3,24 @@
   "use strict";
   const Codo = (window.Codo = window.Codo || {});
 
+  /* ---------- Langue ---------- */
+  // Français par défaut ; l'anglais est une option (écran d'accueil et Profil → Réglages).
+  // Chaque texte de l'interface est écrit dans les deux langues, côte à côte : L("Bonjour", "Hello").
+  // Les cours anglais sont dans js/courses/en/, avec les mêmes identifiants que les cours français.
+  const LANG_KEY = "codo.lang";
+  const LANGS = [["fr", "Français"], ["en", "English"]];
+  let lang = "fr";
+  try {
+    if (localStorage.getItem(LANG_KEY) === "en") lang = "en";
+  } catch (e) {}
+  const L = (fr, en) => (lang === "en" ? en : fr);
+  function setLang(l) {
+    try {
+      localStorage.setItem(LANG_KEY, l);
+    } catch (e) {}
+    location.reload();
+  }
+
   /* ---------- DOM ---------- */
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -125,14 +143,18 @@
     const wk = Math.ceil(((dt - yearStart) / 86400000 + 1) / 7);
     return `${dt.getUTCFullYear()}-S${String(wk).padStart(2, "0")}`;
   }
-  const DAYS_SHORT = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
-  const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  const DAYS_SHORT = L(["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"], ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]);
+  const MONTHS = L(
+    ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
+    ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+  );
   function longDate(key) {
     const [y, m, d] = key.split("-").map(Number);
-    return `${d} ${MONTHS[m - 1]} ${y}`;
+    return L(`${d} ${MONTHS[m - 1]} ${y}`, `${MONTHS[m - 1]} ${d}, ${y}`);
   }
+  // « 0 jour » en français, mais « 0 days » en anglais.
   function plural(n, one, many) {
-    return `${n} ${Math.abs(n) > 1 ? many : one}`;
+    return `${n} ${L(Math.abs(n) > 1, Math.abs(n) !== 1) ? many : one}`;
   }
   function fmtDuration(ms) {
     const s = Math.max(0, Math.round(ms / 1000));
@@ -292,7 +314,7 @@
     first && first.focus();
     return close;
   }
-  function confirmBox({ title, text, ok = "Confirmer", okCls = "bad", cancel = "Annuler" }) {
+  function confirmBox({ title, text, ok = L("Confirmer", "Confirm"), okCls = "bad", cancel = L("Annuler", "Cancel") }) {
     return new Promise((resolve) => {
       modal({
         title,
@@ -315,6 +337,7 @@
   })();
 
   Object.assign(Codo, {
+    lang, LANGS, L, setLang,
     $, $$, esc, html, icon, LOGO, inline, md, shuffle,
     dayKey, addDays, weekKey, DAYS_SHORT, longDate, plural, fmtDuration,
     store, sound, buzz, confetti, toast, modal, confirmBox, framed,

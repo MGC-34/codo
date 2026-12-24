@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   const Codo = window.Codo;
-  const { store, dayKey, addDays } = Codo;
+  const { L, store, dayKey, addDays } = Codo;
 
   const KEY = "codo.state.v1";
   const MAX_HEARTS = 5;
@@ -15,7 +15,10 @@
   const courses = {
     list: [],
     byId: {},
-    register(c) {
+    // Chaque cours existe en français et en anglais, avec les mêmes identifiants : la progression
+    // est donc commune. Seule la version de la langue choisie est gardée.
+    register(c, lang = "fr") {
+      if (lang !== Codo.lang) return;
       c.chapters.forEach((ch, ci) => {
         ch.course = c.id;
         ch.index = ci;
@@ -38,20 +41,20 @@
 
   /* ---------- Succès ---------- */
   const ACHIEVEMENTS = [
-    { id: "first", title: "Premier pas", desc: "Termine ta première leçon", icon: "star", color: "#5b8cff", test: (d) => d.stats.lessons >= 1 },
-    { id: "perfect", title: "Sans faute", desc: "Termine une leçon sans erreur", icon: "check", color: "#2ed08a", test: (d) => d.stats.perfect >= 1 },
-    { id: "goal", title: "Objectif atteint", desc: "Remplis ton objectif quotidien", icon: "target", color: "#ffb020", test: (d) => d.stats.goals >= 1 },
-    { id: "streak3", title: "Lancé·e", desc: "Une série de 3 jours", icon: "flame", color: "#ff8a2b", test: (d) => d.bestStreak >= 3 },
-    { id: "ten", title: "Studieux·se", desc: "Termine 10 leçons", icon: "book", color: "#7a6cff", test: (d) => d.stats.lessons >= 10 },
-    { id: "chapter", title: "Chapitre bouclé", desc: "Termine un chapitre entier", icon: "path", color: "#1fbfa0", test: (d) => d.stats.chapters >= 1 },
-    { id: "builder", title: "Bâtisseur·se", desc: "Exécute un projet dans le terrain de jeu", icon: "code", color: "#39c6ff", test: (d) => d.stats.runs >= 1 },
-    { id: "xp250", title: "250 XP", desc: "Cumule 250 points d'expérience", icon: "bolt", color: "#ffc23d", test: (d) => d.xp >= 250 },
-    { id: "streak7", title: "Semaine de feu", desc: "Une série de 7 jours", icon: "flame", color: "#ff5a3c", test: (d) => d.bestStreak >= 7 },
-    { id: "perfect10", title: "Précision", desc: "10 leçons sans erreur", icon: "target", color: "#13a868", test: (d) => d.stats.perfect >= 10 },
-    { id: "polyglot", title: "Polyglotte", desc: "Commence 3 cours différents", icon: "globe", color: "#e0559b", test: (d) => startedCourses(d) >= 3 },
-    { id: "course", title: "Diplômé·e", desc: "Termine un cours complet", icon: "award", color: "#e3a000", test: (d) => d.stats.courses >= 1 },
-    { id: "xp1000", title: "1 000 XP", desc: "Cumule 1 000 points d'expérience", icon: "crown", color: "#c79bff", test: (d) => d.xp >= 1000 },
-    { id: "streak30", title: "Inarrêtable", desc: "Une série de 30 jours", icon: "flame", color: "#d6336c", test: (d) => d.bestStreak >= 30 },
+    { id: "first", title: L("Premier pas", "First step"), desc: L("Termine ta première leçon", "Finish your first lesson"), icon: "star", color: "#5b8cff", test: (d) => d.stats.lessons >= 1 },
+    { id: "perfect", title: L("Sans faute", "Flawless"), desc: L("Termine une leçon sans erreur", "Finish a lesson without a mistake"), icon: "check", color: "#2ed08a", test: (d) => d.stats.perfect >= 1 },
+    { id: "goal", title: L("Objectif atteint", "Goal reached"), desc: L("Remplis ton objectif quotidien", "Reach your daily goal"), icon: "target", color: "#ffb020", test: (d) => d.stats.goals >= 1 },
+    { id: "streak3", title: L("Lancé·e", "On a roll"), desc: L("Une série de 3 jours", "A 3-day streak"), icon: "flame", color: "#ff8a2b", test: (d) => d.bestStreak >= 3 },
+    { id: "ten", title: L("Studieux·se", "Studious"), desc: L("Termine 10 leçons", "Finish 10 lessons"), icon: "book", color: "#7a6cff", test: (d) => d.stats.lessons >= 10 },
+    { id: "chapter", title: L("Chapitre bouclé", "Chapter complete"), desc: L("Termine un chapitre entier", "Finish a whole chapter"), icon: "path", color: "#1fbfa0", test: (d) => d.stats.chapters >= 1 },
+    { id: "builder", title: L("Bâtisseur·se", "Builder"), desc: L("Exécute un projet dans le terrain de jeu", "Run a project in the playground"), icon: "code", color: "#39c6ff", test: (d) => d.stats.runs >= 1 },
+    { id: "xp250", title: "250 XP", desc: L("Cumule 250 points d'expérience", "Earn a total of 250 experience points"), icon: "bolt", color: "#ffc23d", test: (d) => d.xp >= 250 },
+    { id: "streak7", title: L("Semaine de feu", "Week on fire"), desc: L("Une série de 7 jours", "A 7-day streak"), icon: "flame", color: "#ff5a3c", test: (d) => d.bestStreak >= 7 },
+    { id: "perfect10", title: L("Précision", "Precision"), desc: L("10 leçons sans erreur", "10 lessons without a mistake"), icon: "target", color: "#13a868", test: (d) => d.stats.perfect >= 10 },
+    { id: "polyglot", title: L("Polyglotte", "Polyglot"), desc: L("Commence 3 cours différents", "Start 3 different courses"), icon: "globe", color: "#e0559b", test: (d) => startedCourses(d) >= 3 },
+    { id: "course", title: L("Diplômé·e", "Graduate"), desc: L("Termine un cours complet", "Finish an entire course"), icon: "award", color: "#e3a000", test: (d) => d.stats.courses >= 1 },
+    { id: "xp1000", title: L("1 000 XP", "1,000 XP"), desc: L("Cumule 1 000 points d'expérience", "Earn a total of 1,000 experience points"), icon: "crown", color: "#c79bff", test: (d) => d.xp >= 1000 },
+    { id: "streak30", title: L("Inarrêtable", "Unstoppable"), desc: L("Une série de 30 jours", "A 30-day streak"), icon: "flame", color: "#d6336c", test: (d) => d.bestStreak >= 30 },
   ];
   function startedCourses(d) {
     const ids = new Set(Object.keys(d.done).map((k) => k.split("/")[0]));
@@ -271,7 +274,7 @@
       this.save();
       got.forEach((a) => {
         Codo.sound("unlock");
-        Codo.toast(`Succès débloqué : ${a.title}`, "award");
+        Codo.toast(L(`Succès débloqué : ${a.title}`, `Achievement unlocked: ${a.title}`), "award");
       });
     },
   };

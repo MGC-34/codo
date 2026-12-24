@@ -3,7 +3,8 @@
    Parcourt l'accueil, joue automatiquement toutes les leçons de tous les cours
    (y compris les défis de code exécutés pour de vrai), puis le terrain de jeu.
    Usage : node tools/ui-test.js [dossier-de-captures]
-   Variables : CODO_URL (sinon un serveur local est lancé), CHROMIUM (chemin du navigateur).
+   Variables : CODO_URL (sinon un serveur local est lancé), CHROMIUM (chemin du navigateur),
+   CODO_LANG=en pour tout jouer en anglais (le test signale alors tout texte resté en français).
    Ligue en ligne : le test ne touche jamais le vrai projet Firebase. Lancé sous les
    émulateurs, il joue aussi la ligue :
      npx firebase-tools emulators:exec --only auth,firestore --project demo-codo "node tools/ui-test.js" */
@@ -20,6 +21,8 @@ try {
 
 const ROOT = path.join(__dirname, "..");
 const SHOTS = process.argv[2] || null;
+const LANG = process.env.CODO_LANG === "en" ? "en" : "fr";
+const L = (fr, en) => (LANG === "en" ? en : fr);
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
 
 function serve() {
@@ -73,7 +76,29 @@ const fail = (m) => {
   failures++;
   console.log("✗ " + m);
 };
+// En anglais, aucun texte visible ni étiquette d'accessibilité ne doit rester en français.
+const FRENCH = /[àâçéèêëîïôûùœÀÂÇÉÈÊËÎÏÔÛÙŒ«»]|[a-z]\s[!?;](?!=)|(?<![\w-])(le|la|les|des|du|une|est|pas|avec|dans|sur|ton|ta|tes|qui|que|quel|quelle|affiche|leçon|cours|jours|vies|gemmes|ligue|profil|retour|quitter|continuer|exécuter|erreur|sortie|modifier|effacer)(?![\w-])/i;
+const NOT_FRENCH = new Set(["===, !==, &&, || and !"]);
+const scanned = new Set();
+async function scan(page, name) {
+  if (LANG !== "en") return;
+  const texts = await page.evaluate(() => {
+    const out = [document.title];
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) if (!w.currentNode.parentElement.closest("script, noscript, style, [lang=fr]")) out.push(w.currentNode.textContent);
+    document.querySelectorAll("[aria-label], [title], [placeholder], [data-empty]").forEach((e) => ["aria-label", "title", "placeholder", "data-empty"].forEach((a) => out.push(e.getAttribute(a) || "")));
+    document.querySelectorAll("textarea, input").forEach((e) => out.push(e.value));
+    return out;
+  });
+  for (const t of texts) {
+    if (scanned.has(t)) continue;
+    scanned.add(t);
+    const m = FRENCH.exec(t);
+    if (m && !NOT_FRENCH.has(t)) fail(`${name} : français oublié (« ${m[0]} ») dans « ${t.trim().slice(0, 120)} »`);
+  }
+}
 const shot = async (page, name) => {
+  await scan(page, name);
   if (!SHOTS) return;
   await page.waitForTimeout(450); // laisse finir les animations d'entrée
   await page.screenshot({ path: path.join(SHOTS, name + ".png") });
@@ -85,12 +110,13 @@ async function answerStep(page) {
     const s = Codo.lesson.currentStep;
     return JSON.parse(JSON.stringify(s));
   });
+  await scan(page, "leçon");
   const BLANK = /⟦([\s\S]*?)⟧/g;
   if (step.t === "learn") {
     for (let i = 0; i < 2; i++) {
       const label = await page.textContent(".player-foot .primary");
       await page.click(".player-foot .primary");
-      if (/Continuer/.test(label)) return step;
+      if (/Continuer|Continue/.test(label)) return step;
       await page.waitForTimeout(250);
     }
     return step;
@@ -126,6 +152,7 @@ async function answerStep(page) {
   }
   await page.click(".player-foot .primary:not([disabled])");
   await page.waitForSelector(".sheet", { timeout: 20000 });
+  await scan(page, "correction");
   const good = await page.$(".sheet.good");
   if (!good) {
     const txt = await page.textContent(".sheet");
@@ -144,7 +171,7 @@ async function answerStep(page) {
   if (EMU) await rest("DELETE", `http://${FS_EMU}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`);
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
-  page.on("console", (m) => m.type() === "error" && !/fonts\.(googleapis|gstatic)|chat\.jpg/.test(m.text() + (m.location().url || "")) && errors.push("console: " + m.text() + " " + (m.location().url || "")));
+  page.on("console", (m) => m.type() === "error" && !/fonts\.(googleapis|gstatic)|(chat|cat)\.jpg/.test(m.text() + (m.location().url || "")) && errors.push("console: " + m.text() + " " + (m.location().url || "")));
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
 
   /* Accueil */
@@ -152,13 +179,22 @@ async function answerStep(page) {
   log("ouverture " + url);
   await page.goto(url);
   await page.waitForSelector(".onb");
+  /* Langue : français par défaut, l'anglais se choisit dès l'accueil */
+  if ((await page.evaluate(() => Codo.lang + document.documentElement.lang)) !== "frfr") fail("la langue par défaut devrait être le français");
+  if (LANG === "en") {
+    await Promise.all([page.waitForEvent("load"), page.click('[data-seg=lang] button[data-v="en"]')]);
+    await page.waitForSelector(".onb");
+    if ((await page.evaluate(() => Codo.lang + document.documentElement.lang)) !== "enen") fail("le bouton English devrait passer l'appli en anglais");
+  }
   await shot(page, "01-accueil");
   await page.click("[data-next]");
   await page.click('[data-course="python"]');
   await shot(page, "02-choix-cours");
   await page.click("[data-next]");
+  await scan(page, "objectif");
   await page.click('[data-goal="20"]');
   await page.click("[data-next]");
+  await scan(page, "prénom");
   await page.fill("#onb-name", "Sam");
   await page.click("[data-next]");
   await page.waitForSelector(".player");
@@ -193,6 +229,7 @@ async function answerStep(page) {
           if (SHOTS && c.id === "web" && lid === "flexbox" && step.t === "learn") await shot(page, "08-lecon-css");
         }
         await page.waitForSelector(".finish");
+        await scan(page, "fin de leçon");
         if (SHOTS && played === 0) await shot(page, "05-fin-de-lecon");
         await page.click(".finish .btn");
         await page.waitForSelector(".player", { state: "detached" });
@@ -209,7 +246,7 @@ async function answerStep(page) {
       }
     }
   }
-  console.log(`${played} leçons jouées jusqu'au bout.`);
+  console.log(`${played} leçons jouées jusqu'au bout (${LANG}).`);
 
   /* Défi Python dans l'interface : capture d'une étape de code */
   await page.evaluate(() => Codo.lesson.open(Codo.courses.lesson("python", "for"), { onExit: () => Codo.render() }));
@@ -242,9 +279,18 @@ async function answerStep(page) {
   if (after !== before - 1 && before > 0) fail(`les vies devraient passer de ${before} à ${before - 1} (obtenu ${after})`);
   await page.click(".sheet .cont");
   await page.click(".player .close");
+  await scan(page, "quitter");
   await page.click(".modal .btn.ghost");
 
   /* Écrans principaux */
+  await page.evaluate(() => Codo.go("/courses"));
+  await scan(page, "cours");
+  await page.evaluate(() => Codo.go("/learn"));
+  for (const k of ["streak", "gems", "hearts"]) {
+    await page.click(`[data-stat=${k}]`);
+    await scan(page, "fenêtre " + k);
+    await page.click(".modal .btn >> nth=-1");
+  }
   await page.evaluate(() => Codo.go("/learn"));
   await page.waitForSelector(".unit");
   await shot(page, "10-parcours");
@@ -331,23 +377,23 @@ async function answerStep(page) {
     await page.click(`.proj:has-text("${name}")`);
     await page.waitForSelector(".ide");
   };
-  await open("Devine le nombre");
+  await open(L("Devine le nombre", "Guess the number"));
   await page.click("[data-run]");
   await page.waitForSelector(".console-input input", { timeout: 20000 });
   await page.fill(".console-input input", "10");
   await page.press(".console-input input", "Enter");
-  await page.waitForFunction(() => /C'est (plus|moins)|Bravo/.test(document.querySelector(".ide .console").textContent), null, { timeout: 10000 });
+  await page.waitForFunction(() => /C'est (plus|moins)|Bravo|Higher|Lower|Well done/.test(document.querySelector(".ide .console").textContent), null, { timeout: 10000 });
   await shot(page, "16-python-console");
-  await open("Meilleurs clients");
+  await open(L("Meilleurs clients", "Top customers"));
   await page.click("[data-run]");
   await page.waitForSelector(".ide .sqltable", { timeout: 20000 });
   await shot(page, "17-sql");
   const rows = await page.$$eval(".ide .sqltable tbody tr", (r) => r.length);
   if (rows !== 6) fail(`la requête d'exemple devrait renvoyer 6 lignes (obtenu ${rows})`);
-  await open("Statistiques de notes");
+  await open(L("Statistiques de notes", "Grade statistics"));
   await page.click("[data-run]");
-  await page.waitForFunction(() => /Moyenne : 13\.30/.test(document.querySelector(".ide .console").textContent), null, { timeout: 10000 });
-  await open("Carte de visite");
+  await page.waitForFunction(() => /(Moyenne :|Average:) 13\.30/.test(document.querySelector(".ide .console").textContent), null, { timeout: 10000 });
+  await open(L("Carte de visite", "Business card"));
   await page.click('[data-view="out"]');
   await page.waitForTimeout(500);
   await shot(page, "18-web-apercu");
@@ -365,11 +411,61 @@ async function answerStep(page) {
     ta.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await page.click("[data-run]");
-  await page.waitForFunction(() => /Temps dépassé/.test(document.querySelector(".ide .console").textContent), null, { timeout: 15000 });
+  await page.waitForFunction(() => /Temps dépassé|Time limit exceeded/.test(document.querySelector(".ide .console").textContent), null, { timeout: 15000 });
+  await scan(page, "boucle infinie");
+
+  /* Messages d'erreur expliqués */
+  const failing = [
+    ["python", "print(x)"], ["python", 'print("a" + 1)'], ["python", "print(1 / 0)"], ["python", "print([1][3])"], ["python", 'int("abc")'], ["python", "if True\n  print(1)"],
+    ["javascript", "x.y"], ["javascript", "const a = 1; a = 2"], ["sql", "SELECT * FROM nowhere;"], ["sql", "SELECT xyz FROM sqlite_master;"], ["sql", "SELEC 1"], ["sql", L("DELETE FROM clients;", "DELETE FROM customers;")],
+  ];
+  for (const [type, code] of failing) {
+    const text = await page.evaluate(async ([type, code]) => {
+      let t = "";
+      await Codo.runtimes.run(type, code, { onOut: (x) => (t += x) });
+      return t;
+    }, [type, code]);
+    if (!/Astuce :|Tip:|Requête exécutée|Query executed/.test(text)) fail(`pas d'aide pour l'erreur de « ${code} » : ${text}`);
+    if (LANG === "en" && FRENCH.test(text)) fail(`message d'erreur resté en français : ${text}`);
+    log(text.trim().replace(/\n/g, " | "));
+  }
+
+  /* Changement de langue depuis le profil : la progression reste, les exemples non modifiés suivent */
+  const snapshot = () => page.evaluate(() => JSON.stringify([Codo.state.data.xp, Codo.state.data.done, Codo.state.data.name]));
+  const prev = await snapshot();
+  for (const l of [L("en", "fr"), LANG]) {
+    await page.evaluate(() => Codo.go("/profile"));
+    await Promise.all([page.waitForEvent("load"), page.click(`[data-seg=lang] button[data-v="${l}"]`)]);
+    await page.waitForSelector(".badges");
+    if ((await page.evaluate(() => Codo.lang)) !== l) fail("la langue choisie dans le profil n'est pas appliquée : " + l);
+    if ((await snapshot()) !== prev) fail("le changement de langue modifie la progression");
+    await page.evaluate(() => Codo.go("/code"));
+    const names = await page.$$eval(".proj .nm", (els) => els.map((e) => e.textContent.trim()).join(" / "));
+    if (!names.includes(l === "en" ? "Guess the number" : "Devine le nombre")) fail(`les exemples du terrain de jeu devraient être en « ${l} » : ${names}`);
+  }
+
+  /* Un projet SQL garde la base d'exemple de la langue dans laquelle il a été écrit */
+  await page.evaluate((other) => {
+    const main = other === "fr" ? "SELECT prenom FROM clients;" : "SELECT first_name FROM customers;";
+    Codo.state.data.projects.push({ id: "autre", name: "Autre", type: "sql", lang: other, files: { main }, updated: Date.now() });
+    Codo.go("/code/autre");
+  }, L("en", "fr"));
+  await page.click("[data-run]");
+  await page.waitForSelector(".ide .sqltable, .ide .err");
+  if ((await page.$$(".ide .sqltable tbody tr")).length !== 6) fail("un projet SQL devrait garder la base de sa langue d'origine");
+  await page.evaluate(() => {
+    Codo.state.data.projects = Codo.state.data.projects.filter((p) => p.id !== "autre");
+    Codo.state.save();
+  });
 
   /* Bureau, thème clair */
   const desk = await browser.newContext({ viewport: { width: 1280, height: 820 }, colorScheme: "light" });
   await desk.addInitScript((c) => (window.CODO_CONFIG = c), CODO_CONFIG);
+  await desk.addInitScript((l) => {
+    try {
+      localStorage.setItem("codo.lang", l);
+    } catch (e) {} // aperçus isolés (iframe sandbox)
+  }, LANG);
   const dp = await desk.newPage();
   dp.on("pageerror", (e) => errors.push("pageerror (bureau): " + e.message));
   await dp.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
@@ -392,7 +488,7 @@ async function answerStep(page) {
     document.body.style.overflow = "";
     Codo.go("/code");
   });
-  await dp.click('.proj:has-text("Carte de visite")');
+  await dp.click(`.proj:has-text("${L("Carte de visite", "Business card")}")`);
   await dp.waitForSelector(".ide");
   await dp.waitForTimeout(500);
   await shot(dp, "22-bureau-editeur");

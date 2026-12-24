@@ -22,7 +22,7 @@
       <div class="editor-grid">
         <div class="gutter" aria-hidden="true">1</div>
         <pre aria-hidden="true"></pre>
-        <textarea spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Éditeur de code"></textarea>
+        <textarea spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="${Codo.L("Éditeur de code", "Code editor")}"></textarea>
       </div></div>`);
     root.appendChild(ed);
     const ta = ed.querySelector("textarea");
@@ -143,7 +143,7 @@
     });
 
     if (keybar) {
-      const bar = Codo.html(`<div class="keybar" aria-label="Symboles"></div>`);
+      const bar = Codo.html(`<div class="keybar" aria-label="${Codo.L("Symboles", "Symbols")}"></div>`);
       (KEYS[lang] || KEYS.python).forEach((k) => {
         const b = Codo.html(`<button type="button"></button>`);
         b.textContent = k;

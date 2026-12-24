@@ -1,11 +1,12 @@
 /* Codo — service worker : réseau d'abord, cache en secours, pour fonctionner hors ligne. */
-const CACHE = "codo-v2";
+const CACHE = "codo-v3";
 const CORE = [
   "./",
   "index.html",
   "css/app.css",
   "icon.svg",
   "manifest.webmanifest",
+  "manifest.en.webmanifest",
   "js/util.js",
   "js/config.js",
   "js/highlight.js",
@@ -14,6 +15,10 @@ const CORE = [
   "js/courses/javascript.js",
   "js/courses/web.js",
   "js/courses/sql.js",
+  "js/courses/en/python.js",
+  "js/courses/en/javascript.js",
+  "js/courses/en/web.js",
+  "js/courses/en/sql.js",
   "js/runtimes.js",
   "js/editor.js",
   "js/lesson.js",

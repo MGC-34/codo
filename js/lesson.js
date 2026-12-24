@@ -3,12 +3,16 @@
 (function () {
   "use strict";
   const Codo = window.Codo;
-  const { $, $$, esc, html, icon, md, inline, shuffle, sound, buzz, state, modal } = Codo;
+  const { L, $, $$, esc, html, icon, md, inline, shuffle, sound, buzz, state, modal } = Codo;
 
   const BLANK = /⟦([\s\S]*?)⟧/g;
   const PH = (i) => String.fromCharCode(0xe000 + i);
-  const LANG_LABEL = { python: "main.py", javascript: "script.js", html: "index.html", css: "style.css", sql: "requete.sql" };
-  const RUN_LABEL = { html: "Afficher", css: "Afficher" };
+  const LANG_LABEL = { python: "main.py", javascript: "script.js", html: "index.html", css: "style.css", sql: L("requete.sql", "query.sql") };
+  const RUN = L("Exécuter", "Run");
+  const RUN_LABEL = { html: L("Afficher", "Show"), css: L("Afficher", "Show") };
+  const CONTINUE = L("Continuer", "Continue");
+  const CHECK = L("Vérifier", "Check");
+  const outLabel = (lang) => (lang === "html" || lang === "css" ? L("Aperçu", "Preview") : L("Sortie", "Output"));
 
   /* ---------- Blocs de code ---------- */
   // Remplace chaque ⟦réponse⟧ par un marqueur, colore, puis injecte le HTML des blancs.
@@ -36,7 +40,7 @@
       <pre></pre></div>`);
     $("pre", el).innerHTML = Codo.highlight(code, lang);
     if (runnable) {
-      const b = html(`<button class="run-btn" type="button">${icon("play")}${RUN_LABEL[lang] || "Exécuter"}</button>`);
+      const b = html(`<button class="run-btn" type="button">${icon("play")}${RUN_LABEL[lang] || RUN}</button>`);
       $(".code-head", el).appendChild(b);
     }
     return el;
@@ -46,7 +50,7 @@
   async function showOutput(block, step, lang) {
     let out = $(".code-out", block);
     if (!out) {
-      out = html(`<div class="code-out"><span class="lbl">${lang === "html" || lang === "css" ? "Aperçu" : "Sortie"}</span><div class="res"></div></div>`);
+      out = html(`<div class="code-out"><span class="lbl">${outLabel(lang)}</span><div class="res"></div></div>`);
       block.appendChild(out);
     }
     const res = $(".res", out);
@@ -62,7 +66,7 @@
       res.textContent = step.out;
       return;
     }
-    res.innerHTML = '<span class="muted">Exécution…</span>';
+    res.innerHTML = '<span class="muted">' + L("Exécution…", "Running…") + "</span>";
     let text = "";
     const tables = [];
     await Codo.runtimes.run(lang, step.code, {
@@ -89,7 +93,7 @@
         await showOutput(block, step, lang);
         if (!ran) {
           ran = true;
-          api.setLabel("Continuer");
+          api.setLabel(CONTINUE);
         }
       };
       const rb = $(".run-btn", block);
@@ -98,7 +102,7 @@
     }
     if (step.tip) body.appendChild(html(`<div class="tip">${icon("bulb")}<div>${inline(step.tip)}</div></div>`));
     api.setReady(true);
-    api.setLabel(ran ? "Continuer" : RUN_LABEL[lang] || "Exécuter");
+    api.setLabel(ran ? CONTINUE : RUN_LABEL[lang] || RUN);
     return { graded: false };
   };
 
@@ -151,7 +155,7 @@
   // Code à trous avec jetons
   STEPS.fill = function (step, body, api) {
     const lang = step.lang || api.lang;
-    body.appendChild(html(`<div class="step-kind">${icon("code")} Complète le code</div>`));
+    body.appendChild(html(`<div class="step-kind">${icon("code")} ${L("Complète le code", "Complete the code")}</div>`));
     body.appendChild(html(`<div class="prompt">${inline(step.q)}</div>`));
     const block = codeBlock("", lang);
     block.classList.add("wrap");
@@ -214,11 +218,11 @@
   // Saisie libre dans les blancs
   STEPS.type = function (step, body, api) {
     const lang = step.lang || api.lang;
-    body.appendChild(html(`<div class="step-kind">${icon("edit")} Écris la réponse</div>`));
+    body.appendChild(html(`<div class="step-kind">${icon("edit")} ${L("Écris la réponse", "Type the answer")}</div>`));
     body.appendChild(html(`<div class="prompt">${inline(step.q)}</div>`));
     const block = codeBlock("", lang);
     block.classList.add("wrap");
-    const { html: codeHtml, answers } = codeWithBlanks(step.code, lang, (k, a) => `<input class="blank-input" data-k="${k}" style="--w:${Math.max(...a.map((x) => x.length))}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Blanc ${k + 1}">`);
+    const { html: codeHtml, answers } = codeWithBlanks(step.code, lang, (k, a) => `<input class="blank-input" data-k="${k}" style="--w:${Math.max(...a.map((x) => x.length))}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="${L("Blanc", "Blank")} ${k + 1}">`);
     $("pre", block).innerHTML = codeHtml;
     body.appendChild(block);
     const inputs = $$(".blank-input", block);
@@ -256,13 +260,13 @@
   // Remise en ordre des lignes
   STEPS.order = function (step, body, api) {
     const lang = step.lang || api.lang;
-    body.appendChild(html(`<div class="step-kind">${icon("refresh")} Remets dans l'ordre</div>`));
+    body.appendChild(html(`<div class="step-kind">${icon("refresh")} ${L("Remets dans l'ordre", "Put in order")}</div>`));
     body.appendChild(html(`<div class="prompt">${inline(step.q)}</div>`));
     const lines = step.lines;
     let order;
     do order = shuffle(lines.map((_, i) => i));
     while (lines.length > 1 && order.every((v, i) => lines[v] === lines[i]));
-    const answer = html(`<div class="order-zone answer" data-empty="Touche les lignes dans le bon ordre"></div>`);
+    const answer = html(`<div class="order-zone answer" data-empty="${L("Touche les lignes dans le bon ordre", "Tap the lines in the right order")}"></div>`);
     const bank = html(`<div class="order-zone"></div>`);
     const picked = [];
     function chip(i) {
@@ -326,21 +330,21 @@
 
   STEPS.code = function (step, body, api) {
     const lang = step.lang || api.lang;
-    body.appendChild(html(`<div class="step-kind challenge">${icon("bolt")} Défi de code</div>`));
+    body.appendChild(html(`<div class="step-kind challenge">${icon("bolt")} ${L("Défi de code", "Code challenge")}</div>`));
     body.appendChild(html(`<div class="prose">${md(step.md)}</div>`));
     const wrap = html(`<div class="code"><div class="code-head"><span class="dots"><i></i><i></i><i></i></span><span class="file">${esc(LANG_LABEL[lang])}</span></div></div>`);
-    const runBtn = html(`<button class="run-btn" type="button">${icon("play")}${RUN_LABEL[lang] || "Exécuter"}</button>`);
+    const runBtn = html(`<button class="run-btn" type="button">${icon("play")}${RUN_LABEL[lang] || RUN}</button>`);
     $(".code-head", wrap).appendChild(runBtn);
     const ed = Codo.editor({ value: step.start || "", lang, inline: true, onRun: () => runIt() });
     ed.el.querySelector(".editor").style.border = "0";
     ed.el.querySelector(".editor").style.borderRadius = "0";
     wrap.appendChild(ed.el);
-    const out = html(`<div class="code-out" hidden><span class="lbl">${lang === "html" || lang === "css" ? "Aperçu" : "Sortie"}</span><div class="res console"></div></div>`);
+    const out = html(`<div class="code-out" hidden><span class="lbl">${outLabel(lang)}</span><div class="res console"></div></div>`);
     wrap.appendChild(out);
     body.appendChild(wrap);
     if (step.hint) body.appendChild(html(`<div class="tip">${icon("bulb")}<div>${inline(step.hint)}</div></div>`));
     api.setReady(true);
-    api.setLabel("Vérifier");
+    api.setLabel(CHECK);
 
     let running = false;
     async function runIt() {
@@ -358,13 +362,13 @@
         res.appendChild(f);
         result = { ok: true, out: "", tables: [] };
       } else {
-        res.innerHTML = '<span class="sys">Exécution…</span>';
+        res.innerHTML = '<span class="sys">' + L("Exécution…", "Running…") + "</span>";
         result = await Codo.runtimes.capture(lang, ed.value, step.stdin || []);
         res.innerHTML = "";
         result.tables.forEach((t) => res.insertAdjacentHTML("beforeend", Codo.runtimes.tableHtml(t)));
         if (result.out) res.insertAdjacentHTML("beforeend", `<div>${esc(result.out)}</div>`);
         if (result.err) res.insertAdjacentHTML("beforeend", `<div class="err">${esc(result.err)}</div>`);
-        if (!result.out && !result.err && !result.tables.length) res.innerHTML = '<span class="sys">(aucune sortie)</span>';
+        if (!result.out && !result.err && !result.tables.length) res.innerHTML = '<span class="sys">' + L("(aucune sortie)", "(no output)") + "</span>";
       }
       runBtn.disabled = false;
       running = false;
@@ -389,7 +393,7 @@
       challenge: true,
       async check() {
         const r = await runIt();
-        if (!r) return { ok: false, retry: true, msg: "Exécution en cours…" };
+        if (!r) return { ok: false, busy: true }; // déjà en cours d'exécution
         const src = ed.value;
         const problems = [];
         (step.tests || []).forEach((t) => {
@@ -403,15 +407,15 @@
           });
         }
         if (lang !== "html" && lang !== "css") {
-          if (r.err) problems.unshift("Ton code produit une erreur. Lis le message dans la sortie.");
+          if (r.err) problems.unshift(L("Ton code produit une erreur. Lis le message dans la sortie.", "Your code causes an error. Read the message in the output."));
           else {
             const exp = await expectedResult();
             if (step.free) {
-              if (!r.out.trim() && !r.tables.length) problems.push("Ton programme n'affiche rien pour l'instant.");
+              if (!r.out.trim() && !r.tables.length) problems.push(L("Ton programme n'affiche rien pour l'instant.", "Your program doesn't display anything yet."));
             } else if (lang === "sql") {
-              if (!sameTables(r.tables, exp.tables, step.ordered != null ? step.ordered : /order\s+by/i.test(step.solution || ""))) problems.push("Le résultat ne correspond pas encore à ce qui est demandé.");
+              if (!sameTables(r.tables, exp.tables, step.ordered != null ? step.ordered : /order\s+by/i.test(step.solution || ""))) problems.push(L("Le résultat ne correspond pas encore à ce qui est demandé.", "The result doesn't match what was asked yet."));
             } else if (!sameOutput(r.out, exp.out)) {
-              problems.push(`Sortie attendue :\n${String(exp.out).trim() || "(rien)"}`);
+              problems.push(`${L("Sortie attendue :", "Expected output:")}\n${String(exp.out).trim() || L("(rien)", "(nothing)")}`);
             }
           }
         }
@@ -439,12 +443,12 @@
 
     const root = html(`<div class="player" style="--course:${course.color};--course-ink:${course.ink}">
       <div class="player-head">
-        <button class="icon-btn close" aria-label="Quitter la leçon">${icon("x")}</button>
-        <div class="bar" role="progressbar" aria-label="Progression de la leçon"><i></i></div>
+        <button class="icon-btn close" aria-label="${L("Quitter la leçon", "Leave the lesson")}">${icon("x")}</button>
+        <div class="bar" role="progressbar" aria-label="${L("Progression de la leçon", "Lesson progress")}"><i></i></div>
         <div class="stat heart">${icon("heart")}<span class="hv"></span></div>
       </div>
       <div class="player-body"><div class="player-body-in"></div></div>
-      <div class="player-foot"><div class="player-foot-in"><button class="btn block primary">Vérifier</button></div></div>
+      <div class="player-foot"><div class="player-foot-in"><button class="btn block primary">${CHECK}</button></div></div>
     </div>`);
     document.body.appendChild(root);
     document.body.style.overflow = "hidden";
@@ -478,7 +482,7 @@
       },
     };
 
-    function resetFoot(label = "Vérifier") {
+    function resetFoot(label = CHECK) {
       foot.className = "player-foot";
       foot.innerHTML = `<div class="player-foot-in"><button class="btn block primary" disabled>${label}</button></div>`;
       $(".primary", foot).addEventListener("click", onPrimary);
@@ -511,7 +515,7 @@
       root.querySelector(".player-body-in").classList.add("locked-ui");
       if (ctrl.challenge && !r.ok) {
         root.querySelector(".player-body-in").classList.remove("locked-ui");
-        if (r.msg === "Exécution en cours…") {
+        if (r.busy) {
           b.disabled = false;
           return;
         }
@@ -542,7 +546,10 @@
       feedback(r.ok, r, false);
     }
 
-    const PRAISE = ["Bien joué !", "Excellent !", "Parfait !", "Bravo !", "Exactement !", "Tu gères !"];
+    const PRAISE = L(
+      ["Bien joué !", "Excellent !", "Parfait !", "Bravo !", "Exactement !", "Tu gères !"],
+      ["Well done!", "Excellent!", "Perfect!", "Great job!", "Exactly!", "You nailed it!"]
+    );
     function feedback(ok, r, challengeRetry) {
       phase = "feedback";
       foot.className = `player-foot sheet ${ok ? "good" : "bad"}`;
@@ -550,21 +557,21 @@
       if (!ok && challengeRetry) {
         detail = r.msg ? `<div class="answer">${esc(r.msg)}</div>` : "";
       } else if (!ok) {
-        detail = `<div class="explain">Bonne réponse :</div><div class="answer">${r.code || r.mono ? esc(r.answer) : inline(r.answer)}</div>`;
+        detail = `<div class="explain">${L("Bonne réponse :", "Correct answer:")}</div><div class="answer">${r.code || r.mono ? esc(r.answer) : inline(r.answer)}</div>`;
       }
       const step = steps[queue[0]];
       const explain = step.explain ? `<div class="explain">${inline(step.explain)}</div>` : "";
       foot.innerHTML = `<div class="sheet-in" role="status" aria-live="polite">
-        <div class="sheet-title"><span class="badge">${icon(ok ? "check" : "x")}</span>${ok ? PRAISE[Math.floor(Math.random() * PRAISE.length)] : challengeRetry ? "Pas encore…" : "Pas tout à fait"}</div>
+        <div class="sheet-title"><span class="badge">${icon(ok ? "check" : "x")}</span>${ok ? PRAISE[Math.floor(Math.random() * PRAISE.length)] : challengeRetry ? L("Pas encore…", "Not yet…") : L("Pas tout à fait", "Not quite")}</div>
         ${detail}${ok || !challengeRetry ? explain : ""}
-        <div class="row">${challengeRetry && r.solution != null ? '<button class="btn ghost sol">Voir la solution</button>' : ""}<button class="btn block ${ok ? "good" : "bad"} cont">${challengeRetry ? "Réessayer" : "Continuer"}</button></div>
+        <div class="row">${challengeRetry && r.solution != null ? `<button class="btn ghost sol">${L("Voir la solution", "Show the solution")}</button>` : ""}<button class="btn block ${ok ? "good" : "bad"} cont">${challengeRetry ? L("Réessayer", "Try again") : CONTINUE}</button></div>
       </div>`;
       const cont = $(".cont", foot);
       cont.focus({ preventScroll: true });
       cont.addEventListener("click", () => {
         if (challengeRetry) {
           phase = "answer";
-          resetFoot("Vérifier");
+          resetFoot();
           api.setReady(true);
           return;
         }
@@ -575,7 +582,7 @@
         sol.addEventListener("click", () => {
           ctrl.showSolution && ctrl.showSolution();
           phase = "answer";
-          resetFoot("Vérifier");
+          resetFoot();
           api.setReady(true);
         });
     }
@@ -595,13 +602,16 @@
       modal({
         dismissable: false,
         art: `<div class="stat heart" style="font-size:3rem">${icon("heart")}</div>`,
-        title: "Plus de vies !",
-        text: `Une vie revient toutes les 30 minutes (prochaine dans ${wait} min). Tu peux aussi réviser une leçon terminée pour en regagner une.`,
+        title: L("Plus de vies !", "Out of hearts!"),
+        text: L(
+          `Une vie revient toutes les 30 minutes (prochaine dans ${wait} min). Tu peux aussi réviser une leçon terminée pour en regagner une.`,
+          `You get one heart back every 30 minutes (next one in ${wait} min). You can also review a completed lesson to earn one back.`
+        ),
         actions: [
           canRefill
-            ? { label: `Recharger · ${state.REFILL_COST} gemmes`, cls: "", onClick: () => (state.refillHearts(), heartsUi(), showStep()) }
-            : { label: `Il te faut ${state.REFILL_COST} gemmes pour recharger`, cls: "is-disabled", keepOpen: true, onClick: () => {} },
-          { label: "Quitter la leçon", cls: "ghost", onClick: () => close(null) },
+            ? { label: L(`Recharger · ${state.REFILL_COST} gemmes`, `Refill · ${state.REFILL_COST} gems`), cls: "", onClick: () => (state.refillHearts(), heartsUi(), showStep()) }
+            : { label: L(`Il te faut ${state.REFILL_COST} gemmes pour recharger`, `You need ${state.REFILL_COST} gems to refill`), cls: "is-disabled", keepOpen: true, onClick: () => {} },
+          { label: L("Quitter la leçon", "Leave the lesson"), cls: "ghost", onClick: () => close(null) },
         ],
       });
     }
@@ -622,12 +632,12 @@
       sound("finish");
       setTimeout(Codo.confetti, 150);
       const extras = [];
-      if (res.streakUp) extras.push([icon("flame"), `Série de ${Codo.plural(res.streak, "jour", "jours")} !`, "var(--flame)"]);
-      if (res.goalReached) extras.push([icon("target"), "Objectif du jour atteint · +15 gemmes", "var(--xp)"]);
-      if (res.heartBonus) extras.push([icon("heart"), "Révision terminée · +1 vie", "var(--heart)"]);
-      if (res.chapterDone) extras.push([icon("path"), `Chapitre terminé : ${esc(res.chapterDone.title)}`, course.color]);
-      if (res.courseDone) extras.push([icon("award"), `Cours ${esc(course.title)} terminé ! Ton certificat t'attend.`, "var(--xp)"]);
-      res.achievements.forEach((a) => extras.push([icon(a.icon), `Succès débloqué : ${esc(a.title)}`, a.color]));
+      if (res.streakUp) extras.push([icon("flame"), L(`Série de ${Codo.plural(res.streak, "jour", "jours")} !`, `${res.streak}-day streak!`), "var(--flame)"]);
+      if (res.goalReached) extras.push([icon("target"), L("Objectif du jour atteint · +15 gemmes", "Daily goal reached · +15 gems"), "var(--xp)"]);
+      if (res.heartBonus) extras.push([icon("heart"), L("Révision terminée · +1 vie", "Review complete · +1 heart"), "var(--heart)"]);
+      if (res.chapterDone) extras.push([icon("path"), `${L("Chapitre terminé :", "Chapter complete:")} ${esc(res.chapterDone.title)}`, course.color]);
+      if (res.courseDone) extras.push([icon("award"), L(`Cours ${esc(course.title)} terminé ! Ton certificat t'attend.`, `${esc(course.title)} course complete! Your certificate is waiting for you.`), "var(--xp)"]);
+      res.achievements.forEach((a) => extras.push([icon(a.icon), `${L("Succès débloqué :", "Achievement unlocked:")} ${esc(a.title)}`, a.color]));
       $(".player-body", root).remove();
       foot.remove();
       $(".player-head", root).style.visibility = "hidden";
@@ -640,17 +650,17 @@
           <rect x="40" y="82" width="40" height="12" rx="4" fill="var(--flame)"/>
           <path d="m60 34 3.6 7.4 8.1 1.2-5.9 5.7 1.4 8-7.2-3.8-7.2 3.8 1.4-8-5.9-5.7 8.1-1.2L60 34Z" fill="#fff"/>
         </svg>
-        <div class="stack" style="gap:6px"><h1>${review ? "Révision terminée !" : res.perfect ? "Leçon parfaite !" : "Leçon terminée !"}</h1><p class="muted">${esc(lesson.title)}</p></div>
+        <div class="stack" style="gap:6px"><h1>${review ? L("Révision terminée !", "Review complete!") : res.perfect ? L("Leçon parfaite !", "Perfect lesson!") : L("Leçon terminée !", "Lesson complete!")}</h1><p class="muted">${esc(lesson.title)}</p></div>
         <div class="tiles">
-          <div class="tile" style="--tc:var(--xp)"><div class="tl">XP gagnés</div><div class="tv">${icon("bolt")}${res.xp}</div></div>
-          <div class="tile" style="--tc:var(--good)"><div class="tl">Précision</div><div class="tv">${icon("target")}${acc}%</div></div>
-          <div class="tile" style="--tc:var(--gem)"><div class="tl">Durée</div><div class="tv">${Codo.fmtDuration(Date.now() - t0)}</div></div>
+          <div class="tile" style="--tc:var(--xp)"><div class="tl">${L("XP gagnés", "XP earned")}</div><div class="tv">${icon("bolt")}${res.xp}</div></div>
+          <div class="tile" style="--tc:var(--good)"><div class="tl">${L("Précision", "Accuracy")}</div><div class="tv">${icon("target")}${acc}%</div></div>
+          <div class="tile" style="--tc:var(--gem)"><div class="tl">${L("Durée", "Time")}</div><div class="tv">${Codo.fmtDuration(Date.now() - t0)}</div></div>
         </div>
         <div class="unlocks">
-          <div class="unlock" style="color:var(--gem)">${icon("gem")}<span style="font-weight:800">+${res.gems} gemmes</span></div>
+          <div class="unlock" style="color:var(--gem)">${icon("gem")}<span style="font-weight:800">+${res.gems} ${L("gemmes", "gems")}</span></div>
           ${extras.map(([ic, txt, col]) => `<div class="unlock" style="color:${col}">${ic}<span style="color:var(--text);font-weight:700">${txt}</span></div>`).join("")}
         </div>
-        <button class="btn block" style="max-width:460px">Continuer</button>
+        <button class="btn block" style="max-width:460px">${CONTINUE}</button>
       </div>`);
       root.appendChild(fin);
       const b = $(".btn", fin);
@@ -676,11 +686,11 @@
     function askQuit() {
       if (document.querySelector(".modal-back")) return;
       modal({
-        title: "Quitter la leçon ?",
-        text: "Ta progression dans cette leçon sera perdue.",
+        title: L("Quitter la leçon ?", "Leave the lesson?"),
+        text: L("Ta progression dans cette leçon sera perdue.", "Your progress in this lesson will be lost."),
         actions: [
-          { label: "Continuer la leçon", onClick: () => {} },
-          { label: "Quitter", cls: "ghost", onClick: () => close(null) },
+          { label: L("Continuer la leçon", "Keep learning"), onClick: () => {} },
+          { label: L("Quitter", "Leave"), cls: "ghost", onClick: () => close(null) },
         ],
       });
     }

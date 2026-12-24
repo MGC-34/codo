@@ -3,6 +3,7 @@
 (function () {
   "use strict";
   const Codo = window.Codo;
+  const { L } = Codo;
 
   const loaded = {};
   function loadScript(src) {
@@ -13,7 +14,7 @@
         s.onload = resolve;
         s.onerror = () => {
           delete loaded[src];
-          reject(new Error(`Impossible de charger ${src}`));
+          reject(new Error(L(`Impossible de charger ${src}`, `Couldn't load ${src}`)));
         };
         document.head.appendChild(s);
       });
@@ -42,6 +43,8 @@
     const key = (k) => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : q(k));
     return "{ " + keys.map((k) => key(k) + ": " + fmtJs(v[k], depth + 1, seen)).join(", ") + " }";
   }
+
+  const TIMEOUT = L("Temps dépassé : le programme tourne depuis trop longtemps (boucle infinie ?)", "Time limit exceeded: the program has been running for too long (infinite loop?)");
 
   /* ---------- JavaScript ---------- */
   const WORKER_SRC = `
@@ -73,7 +76,7 @@
       try {
         w = new Worker(workerUrl);
       } catch (e) {
-        io.onOut("Impossible de démarrer l'exécution JavaScript dans ce navigateur.\n", "err");
+        io.onOut(L("Impossible de démarrer l'exécution JavaScript dans ce navigateur.\n", "Couldn't start JavaScript in this browser.\n"), "err");
         return resolve({ ok: false });
       }
       let done = false;
@@ -82,10 +85,10 @@
         done = true;
         clearTimeout(timer);
         w.terminate();
-        if (error) io.onOut(error + "\n" + hint(error, "js"), "err");
+        if (error) io.onOut(error + "\n" + hint(error), "err");
         resolve({ ok, error });
       };
-      const timer = setTimeout(() => finish(false, "Temps dépassé : le programme tourne depuis trop longtemps (boucle infinie ?)"), timeout);
+      const timer = setTimeout(() => finish(false, TIMEOUT), timeout);
       w.onmessage = (e) => {
         const m = e.data;
         if (m.type === "log") io.onOut(m.text + "\n", m.level === "log" ? "" : m.level);
@@ -94,7 +97,7 @@
       };
       w.onerror = (e) => {
         e.preventDefault();
-        finish(false, e.message || "Erreur");
+        finish(false, e.message || L("Erreur", "Error"));
       };
       w.postMessage(code);
     });
@@ -108,14 +111,14 @@
   }
   function skRead(f) {
     const Sk = window.Sk;
-    if (Sk.builtinFiles === undefined || Sk.builtinFiles.files[f] === undefined) throw new Error("Fichier introuvable : '" + f + "'");
+    if (Sk.builtinFiles === undefined || Sk.builtinFiles.files[f] === undefined) throw new Error(L("Fichier introuvable : ", "File not found: ") + "'" + f + "'");
     return Sk.builtinFiles.files[f];
   }
   async function runPython(code, io) {
     try {
       await ensureSkulpt();
     } catch (e) {
-      io.onOut("Impossible de charger l'interpréteur Python.\n", "err");
+      io.onOut(L("Impossible de charger l'interpréteur Python.\n", "Couldn't load the Python interpreter.\n"), "err");
       return { ok: false, error: "load" };
     }
     const Sk = window.Sk;
@@ -139,15 +142,16 @@
       return { ok: true };
     } catch (e) {
       let msg = e && e.toString ? e.toString() : String(e);
-      msg = msg.replace(/ on line (\d+)/, " (ligne $1)");
-      if (/TimeLimitError/.test(msg)) msg = "Temps dépassé : le programme tourne depuis trop longtemps (boucle infinie ?)";
-      io.onOut(msg + "\n" + hint(msg, "python"), "err");
+      msg = msg.replace(/ on line (\d+)/, L(" (ligne $1)", " (line $1)"));
+      if (/TimeLimitError/.test(msg)) msg = TIMEOUT;
+      io.onOut(msg + "\n" + hint(msg), "err");
       return { ok: false, error: msg };
     }
   }
 
   /* ---------- SQL (sql.js) ---------- */
-  const SAMPLE_DB = `
+  // Une base d'exemple par langue : mêmes lignes et mêmes nombres, seuls les noms changent.
+  const SAMPLE_FR = `
 CREATE TABLE produits (id INTEGER PRIMARY KEY, nom TEXT, categorie TEXT, prix REAL, stock INTEGER);
 INSERT INTO produits VALUES
  (1,'Clavier mécanique','Informatique',89.9,12),
@@ -170,11 +174,41 @@ INSERT INTO commandes VALUES
  (4,3,2,2,'2026-09-08'),(5,4,4,1,'2026-09-10'),(6,2,7,2,'2026-09-12'),
  (7,5,8,1,'2026-09-15'),(8,6,1,2,'2026-09-18'),(9,3,9,1,'2026-09-21'),
  (10,1,4,1,'2026-09-25');`;
-  const SAMPLE_SCHEMA = [
-    "produits (id, nom, categorie, prix, stock)",
-    "clients (id, prenom, ville, age)",
-    "commandes (id, client_id, produit_id, quantite, date)",
-  ];
+  const SAMPLE_EN = `
+CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, category TEXT, price REAL, stock INTEGER);
+INSERT INTO products VALUES
+ (1,'Mechanical keyboard','Computers',89.9,12),
+ (2,'Wireless mouse','Computers',24.5,40),
+ (3,'27-inch monitor','Computers',249,5),
+ (4,'Headphones','Audio',129,8),
+ (5,'Bluetooth speaker','Audio',59.9,0),
+ (6,'Notebook','Stationery',6.5,120),
+ (7,'Fountain pen','Stationery',18,35),
+ (8,'Backpack','Accessories',45,15),
+ (9,'Desk lamp','Accessories',32,22),
+ (10,'HD webcam','Computers',49.9,0);
+CREATE TABLE customers (id INTEGER PRIMARY KEY, first_name TEXT, city TEXT, age INTEGER);
+INSERT INTO customers VALUES
+ (1,'Lea','London',24),(2,'Karim','Paris',31),(3,'Sofia','Dublin',19),
+ (4,'Hugo','London',42),(5,'Ines','Boston',27),(6,'Tom','Paris',35);
+CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, product_id INTEGER, quantity INTEGER, date TEXT);
+INSERT INTO orders VALUES
+ (1,1,1,1,'2026-09-02'),(2,1,6,3,'2026-09-02'),(3,2,3,1,'2026-09-05'),
+ (4,3,2,2,'2026-09-08'),(5,4,4,1,'2026-09-10'),(6,2,7,2,'2026-09-12'),
+ (7,5,8,1,'2026-09-15'),(8,6,1,2,'2026-09-18'),(9,3,9,1,'2026-09-21'),
+ (10,1,4,1,'2026-09-25');`;
+  const SAMPLES = {
+    fr: {
+      db: SAMPLE_FR,
+      tables: "produits, clients, commandes",
+      schema: ["produits (id, nom, categorie, prix, stock)", "clients (id, prenom, ville, age)", "commandes (id, client_id, produit_id, quantite, date)"],
+    },
+    en: {
+      db: SAMPLE_EN,
+      tables: "products, customers, orders",
+      schema: ["products (id, name, category, price, stock)", "customers (id, first_name, city, age)", "orders (id, customer_id, product_id, quantity, date)"],
+    },
+  };
   let SQL = null;
   async function ensureSql() {
     if (SQL) return SQL;
@@ -182,24 +216,26 @@ INSERT INTO commandes VALUES
     SQL = await window.initSqlJs();
     return SQL;
   }
+  // opts.sample : langue de la base d'exemple (celle de l'interface par défaut).
   async function runSql(code, io, opts = {}) {
+    const sample = SAMPLES[opts.sample || Codo.lang];
     try {
       await ensureSql();
     } catch (e) {
-      io.onOut("Impossible de charger le moteur SQL.\n", "err");
+      io.onOut(L("Impossible de charger le moteur SQL.\n", "Couldn't load the SQL engine.\n"), "err");
       return { ok: false, error: "load" };
     }
     const db = new SQL.Database();
     try {
-      db.run(opts.seed != null ? opts.seed : SAMPLE_DB);
+      db.run(sample.db);
       const results = db.exec(code);
       const modified = db.getRowsModified();
       if (io.onTable) results.forEach((r) => io.onTable(r));
-      if (!results.length) io.onOut(modified ? `Requête exécutée : ${Codo.plural(modified, "ligne modifiée", "lignes modifiées")}.\n` : "Requête exécutée (aucun résultat à afficher).\n", "sys");
+      if (!results.length) io.onOut(modified ? L(`Requête exécutée : ${Codo.plural(modified, "ligne modifiée", "lignes modifiées")}.\n`, `Query executed: ${Codo.plural(modified, "row", "rows")} modified.\n`) : L("Requête exécutée (aucun résultat à afficher).\n", "Query executed (no results to display).\n"), "sys");
       return { ok: true, results };
     } catch (e) {
-      const msg = "Erreur SQL : " + (e.message || e);
-      io.onOut(msg + "\n" + hint(msg, "sql"), "err");
+      const msg = L("Erreur SQL : ", "SQL error: ") + (e.message || e);
+      io.onOut(msg + "\n" + hint(msg).replace("{tables}", sample.tables), "err");
       return { ok: false, error: msg };
     } finally {
       db.close();
@@ -227,7 +263,7 @@ INSERT INTO commandes VALUES
   function previewFrame(files, onLog) {
     const f = document.createElement("iframe");
     f.setAttribute("sandbox", "allow-scripts allow-modals");
-    f.setAttribute("title", "Aperçu de la page");
+    f.setAttribute("title", L("Aperçu de la page", "Page preview"));
     f.srcdoc = buildPage(files);
     if (onLog) {
       const handler = (e) => {
@@ -241,17 +277,17 @@ INSERT INTO commandes VALUES
 
   /* ---------- Aides à la lecture des erreurs ---------- */
   const HINTS = [
-    [/NameError|is not defined|ReferenceError/, "Astuce : une variable ou une fonction est utilisée sans avoir été définie. Vérifie son orthographe et les majuscules."],
-    [/IndentationError|indent/i, "Astuce : en Python, les lignes d'un même bloc doivent avoir le même décalage (4 espaces)."],
-    [/SyntaxError|bad input|syntax error/i, "Astuce : vérifie les parenthèses, les guillemets, les deux-points ou les accolades."],
-    [/TypeError/, "Astuce : une opération mélange des types incompatibles (par exemple du texte et un nombre)."],
-    [/ZeroDivisionError/, "Astuce : on ne peut pas diviser par zéro."],
-    [/IndexError|out of range/, "Astuce : la position demandée n'existe pas dans la liste. Les positions commencent à 0."],
-    [/KeyError/, "Astuce : cette clé n'existe pas dans le dictionnaire."],
-    [/ValueError/, "Astuce : la valeur n'a pas le bon format (par exemple int(\"abc\"))."],
-    [/no such table/, "Astuce : cette table n'existe pas. Tables disponibles : produits, clients, commandes."],
-    [/no such column/, "Astuce : cette colonne n'existe pas. Vérifie son nom dans le schéma."],
-    [/Temps dépassé/, "Astuce : vérifie que la condition de ta boucle finit par devenir fausse."],
+    [/NameError|is not defined|ReferenceError/, L("Astuce : une variable ou une fonction est utilisée sans avoir été définie. Vérifie son orthographe et les majuscules.", "Tip: a variable or function is used without being defined. Check its spelling and capital letters.")],
+    [/IndentationError|indent/i, L("Astuce : en Python, les lignes d'un même bloc doivent avoir le même décalage (4 espaces).", "Tip: in Python, the lines of a block must all have the same indentation (4 spaces).")],
+    [/SyntaxError|bad input|syntax error/i, L("Astuce : vérifie les parenthèses, les guillemets, les deux-points ou les accolades.", "Tip: check the parentheses, quotation marks, colons or curly braces.")],
+    [/TypeError/, L("Astuce : une opération mélange des types incompatibles (par exemple du texte et un nombre).", "Tip: an operation mixes incompatible types (for example text and a number).")],
+    [/ZeroDivisionError/, L("Astuce : on ne peut pas diviser par zéro.", "Tip: you can't divide by zero.")],
+    [/IndexError|out of range/, L("Astuce : la position demandée n'existe pas dans la liste. Les positions commencent à 0.", "Tip: that position doesn't exist in the list. Positions start at 0.")],
+    [/KeyError/, L("Astuce : cette clé n'existe pas dans le dictionnaire.", "Tip: this key doesn't exist in the dictionary.")],
+    [/ValueError/, L("Astuce : la valeur n'a pas le bon format (par exemple int(\"abc\")).", "Tip: the value isn't in the right format (for example int(\"abc\")).")],
+    [/no such table/, L("Astuce : cette table n'existe pas. Tables disponibles : {tables}.", "Tip: this table doesn't exist. Available tables: {tables}.")],
+    [/no such column/, L("Astuce : cette colonne n'existe pas. Vérifie son nom dans le schéma.", "Tip: this column doesn't exist. Check its name in the schema.")],
+    [/Temps dépassé|Time limit exceeded/, L("Astuce : vérifie que la condition de ta boucle finit par devenir fausse.", "Tip: check that your loop's condition eventually becomes false.")],
   ];
   function hint(msg) {
     const h = HINTS.find(([re]) => re.test(msg));
@@ -300,5 +336,5 @@ INSERT INTO commandes VALUES
       <tbody>${t.values.map((r) => `<tr>${r.map((v) => `<td>${cell(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
   }
 
-  Codo.runtimes = { run, capture, previewFrame, buildPage, tableHtml, fmtJs, SAMPLE_DB, SAMPLE_SCHEMA, ensureSkulpt, ensureSql };
+  Codo.runtimes = { run, capture, previewFrame, buildPage, tableHtml, fmtJs, SAMPLES, ensureSkulpt, ensureSql };
 })();
